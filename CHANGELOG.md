@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-09
+
 ### Security
 
 - `report.json`, the GitHub step summary and `doctor` output now mask registered secrets and token patterns, as logs already did.

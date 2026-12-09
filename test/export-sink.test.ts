@@ -44,7 +44,7 @@ describe('CHANGES.txt', () => {
     );
     expect(text).toBe(
       [
-        'Changes from the run on 2026-12-09, to do in Chatbase under Sources → Files.',
+        'Changes from the run on 2026-12-09, to do in Chatbase under Build → Data Sources.',
         '',
         '1. Delete these files in Chatbase:',
         '   - ccccccccccc.txt   Removed video',

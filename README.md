@@ -12,17 +12,17 @@ Chatbase can train on files, websites, text, Q&A, Notion and tickets, but not Yo
 - **Timestamped answers.** Each video becomes one Chatbase source, split into sections of about one minute. Every section has a `?t=` link, and chapters from the video description become section headings.
 - **Cheap.** New videos are found for free through YouTube's RSS feed and playlist pages. Transcripts come from the [YouTube Transcript Scraper Pro](https://apify.com/codepoetry/youtube-transcript-ai-scraper?fpr=use-apify) Actor on Apify, at about $1 per 1,000 videos. AI speech-to-text for videos without captions is optional and costs about 1¢ per minute. A day with no new uploads costs $0.
 - **Safe by default.** A budget cap is checked before anything is spent. Deletions are off unless you turn them on, and capped per run. `--dry-run` shows the plan without spending or writing anything.
-- **Works on every Chatbase plan.** On Standard and above it syncs through the Chatbase API. On Free and Hobby, which have no API access, it writes upload-ready files instead ([export mode](#chatbase-free-or-hobby-export-mode)).
+- **Works on every Chatbase plan.** On plans with API access (Basic and above) it syncs through the Chatbase API. On Free and Hobby, which have no API access, it writes upload-ready files instead ([export mode](#chatbase-free-or-hobby-export-mode)).
 
 ## Before you start
 
 You need three things:
 
-| What                                        | Where to find it                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Apify API token** (`APIFY_TOKEN`)         | [Create a free Apify account](https://apify.com?fpr=use-apify), then go to **Settings → API & Integrations** ([Apify docs: API token](https://docs.apify.com/platform/integrations/api?fpr=use-apify)). Apify bills the transcripts to this account.                                              |
-| **Chatbase API key** (`CHATBASE_API_KEY`)   | Chatbase dashboard → **Workspace settings → API keys → Create API Key** ([Chatbase docs: API authentication](https://www.chatbase.co/docs/api-v2/authentication)). Needs the **Standard plan or higher**. On Free or Hobby, skip this and use [export mode](#chatbase-free-or-hobby-export-mode). |
-| **Chatbase agent ID** (`CHATBASE_AGENT_ID`) | The ID in your agent's URL, also shown under the agent's **Settings → General → Agent details** ([Chatbase docs: agent settings](https://www.chatbase.co/docs/user-guides/chatbot/settings)). Not needed in export mode.                                                                          |
+| What                                        | Where to find it                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Apify API token** (`APIFY_TOKEN`)         | [Create a free Apify account](https://apify.com?fpr=use-apify), then go to **Settings → API & Integrations** ([Apify docs: API token](https://docs.apify.com/platform/integrations/api?fpr=use-apify)). Apify bills the transcripts to this account.                                                           |
+| **Chatbase API key** (`CHATBASE_API_KEY`)   | Chatbase dashboard → **Workspace settings → API keys → Create API Key** ([Chatbase docs: API authentication](https://www.chatbase.co/docs/api-v2/authentication)). Needs a plan with API access (**Basic or higher**). On Free or Hobby, skip this and use [export mode](#chatbase-free-or-hobby-export-mode). |
+| **Chatbase agent ID** (`CHATBASE_AGENT_ID`) | The ID in your agent's URL, also shown under the agent's **Settings → General → Agent details** ([Chatbase docs: agent settings](https://www.chatbase.co/docs/user-guides/chatbot/settings)). Not needed in export mode.                                                                                       |
 
 Then pick where it runs:
 
@@ -57,7 +57,7 @@ Then pick where it runs:
    - then with **Full re-check** ticked, to load every existing video;
    - after that it runs by itself: new videos daily, a full re-check every Sunday.
 
-Each run's summary appears on the run page, and `report.json` is attached as an artifact. To check it worked, open your agent in Chatbase: each video is a text source whose name starts with `YT·`. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
+Each run's summary appears on the run page, and `report.json` is attached as an artifact. To check it worked, open your agent's **Build → Data Sources** page in Chatbase: each video is a source whose name starts with `YT·`. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
 
 > **Why a full run first?** The daily run only looks at a channel's newest 15 videos (the RSS feed, which is free). A full run lists every upload through Apify, so use it once to load your back catalogue.
 
@@ -107,15 +107,15 @@ Without API access, the connector writes one text file per video, and you upload
    jobs:
      - name: academy
        sink: export
-       budget: { storageLimitMb: 1 } # your plan's training limit: Free 1, Hobby 10
+       budget: { storageLimitMb: 1 } # your plan's storage per agent: Free 1, Hobby 40
        sources:
          - channel: '@YourChannel'
    ```
 
-   Keep `storageLimitMb`: a big channel holds more text than Free or Hobby allows, and the run stops before it exports (and pays for) more than fits.
+   Keep `storageLimitMb`: a big channel can hold more text than your plan allows (the agent's **Data Sources** page shows it, as in `14 KB / 1 MB`), and the run stops before it exports (and pays for) more than fits.
 
 2. Run it with only `APIFY_TOKEN` set: first with `sync --dry-run` to see the plan, then once with `sync --full` to export every existing video; later runs add new ones. On GitHub Actions, copy [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) to `.github/workflows/` (as in the [GitHub Actions quick start](#quick-start-github-actions)) and add `APIFY_TOKEN` under **Settings → Secrets and variables → Actions → Secrets**. It runs weekly and commits the files to your repository: run it first with **Plan only** ticked, then once with **Full re-check** ticked.
-3. Open `out/<job name>/CHANGES.txt` and do what it says under **Sources → Files** in Chatbase: first delete the files it lists, then upload the new ones. On GitHub, get the files with **Code → Download ZIP** on your repository's page.
+3. Open `out/<job name>/CHANGES.txt` and do what it says on your agent's **Build → Data Sources** page in Chatbase: first delete the files it lists, then upload the new ones with **Add files** (`.txt`, up to 20 MB each). On GitHub, get the files with **Code → Download ZIP** on your repository's page.
 
 What is in `out/<job name>/`:
 
@@ -212,7 +212,7 @@ Each video source starts with a heading ending in "(video)", and every section h
 
 Before a job spends anything on Apify, the connector works out that job's worst case for the whole sync (every video charged, plus the full `aiFallback.maxMinutesPerRun` if AI is on) and stops if that is over `budget.maxUsdPerRun` (default $5). The backfill above needs a higher budget and AI cap.
 
-Storage: an hour of speech is roughly 55–65 KB of text. Chatbase plans allow 1, 10, 20 or 40 MB of training content (Free, Hobby, Standard, Pro). Set `budget.storageLimitMb` and the run stops adding videos before it would go over.
+Storage: an hour of speech is roughly 55–65 KB of text. Chatbase allows 1 MB per agent on Free and 40 MB on paid plans (older Hobby and Standard plans: 10 and 20 MB); extra storage can be bought. Set `budget.storageLimitMb` and the run stops adding videos before it would go over.
 
 ## Troubleshooting
 
@@ -234,7 +234,7 @@ Start with `doctor` (on GitHub Actions, a **Plan only** run): it checks each cre
 | `cannot read config file …`                                                      | 2    | Wrong path. Pass `-c <path>`; in Docker the file must be mounted at `/config/chatbase-youtube.yaml`.                                                                                                                      |
 | `could not resolve YouTube channel "…"`                                          | 2    | Check the handle (as in youtube.com/@YourHandle), or use the channel's `UC…` ID or full URL.                                                                                                                              |
 | `Chatbase agent "…" was not found. Check agentId.`                               | 2    | Check the agent ID, and that the API key comes from the workspace that owns the agent.                                                                                                                                    |
-| `Chatbase API v2 needs the Standard plan or higher…`                             | 5    | Upgrade, or use [export mode](#chatbase-free-or-hobby-export-mode).                                                                                                                                                       |
+| `Chatbase API v2 needs a plan with API access…`                                  | 5    | Upgrade, or use [export mode](#chatbase-free-or-hobby-export-mode).                                                                                                                                                       |
 | `CHATBASE_API_KEY is not set` / `Chatbase rejected the API key (401)`            | 5    | Set or replace `CHATBASE_API_KEY`.                                                                                                                                                                                        |
 | `APIFY_TOKEN is not set`                                                         | 5    | Set `APIFY_TOKEN`.                                                                                                                                                                                                        |
 | `Apify rejected the token (HTTP 401)`                                            | 5    | The Apify token is wrong or revoked. Copy it again from Apify **Settings → API & Integrations**.                                                                                                                          |

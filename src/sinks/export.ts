@@ -1,7 +1,7 @@
 // Export sink for Chatbase plans without API access (Free, Hobby).
 // Writes one .txt per video, manifest.json (this sink's state, the equivalent of the source
 // names in the REST sink) and CHANGES.txt (what to upload or delete, for this run only).
-// The user uploads the files under Sources -> Files; re-runs only touch changed files.
+// The user uploads the files under Build → Data Sources → Add files; re-runs only touch changed files.
 
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -137,7 +137,7 @@ export function changesText(
 ): string {
   const old = changed.filter((c) => c.updated).map((c) => ({ ...c, title: `${c.title} (old version)` }));
   const deletions = [...removed, ...old];
-  const lines = [`Changes from the run on ${date}, to do in Chatbase under Sources → Files.`, ''];
+  const lines = [`Changes from the run on ${date}, to do in Chatbase under Build → Data Sources.`, ''];
   if (!deletions.length && !changed.length) lines.push('Nothing to do this time.');
   let step = 1;
   if (deletions.length) {

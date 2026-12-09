@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Docs and messages use Chatbase's current plans and menus: the API needs the Basic plan or higher (Standard no longer exists), paid plans hold 40 MB per agent, and files go under **Build → Data Sources → Add files**.
+
 ## [0.3.0] - 2026-12-09
 
 ### Changed

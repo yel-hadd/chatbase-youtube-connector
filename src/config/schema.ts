@@ -21,11 +21,14 @@ export function toRegExp(s: string): RegExp {
 
 const refString = z.string().refine((s) => classifyRef(s) !== undefined, 'not a YouTube video or playlist URL/ID');
 
-const sourceSchema = z.union([
-  z.object({ channel: z.string().min(2) }).strict(),
-  z.object({ playlist: z.string().min(2) }).strict(),
-  z.object({ video: z.string().refine((s) => parseVideoId(s) !== undefined, 'not a YouTube video URL/ID') }).strict(),
-]);
+const sourceSchema = z.union(
+  [
+    z.object({ channel: z.string().min(2) }).strict(),
+    z.object({ playlist: z.string().min(2) }).strict(),
+    z.object({ video: z.string().refine((s) => parseVideoId(s) !== undefined, 'not a YouTube video URL/ID') }).strict(),
+  ],
+  { error: 'a source needs exactly one of channel, playlist or video' },
+);
 
 const aiFallbackSchema = z
   .object({
@@ -67,15 +70,15 @@ const defaultsSchema = z
   .object({
     languages: z.array(z.string()).min(1).default(['en']),
     machineTranslate: z.boolean().default(true),
-    aiFallback: aiFallbackSchema.default({}),
+    aiFallback: aiFallbackSchema.prefault({}),
     segmentSeconds: z.number().int().min(15).max(600).default(60),
     includeShorts: z.boolean().default(false),
     minDurationSec: z.number().int().nonnegative().default(60),
     maxVideos: z.number().int().positive().default(500),
     prune: z.boolean().default(false),
-    budget: budgetSchema.default({}),
-    pricing: pricingSchema.default({}),
-    filters: filtersSchema.default({}),
+    budget: budgetSchema.prefault({}),
+    pricing: pricingSchema.prefault({}),
+    filters: filtersSchema.prefault({}),
     /** Videos or playlists to keep out of the agent, by URL or ID. Job entries add to these. */
     exclude: z.array(refString).default([]),
     sink: z.enum(['rest', 'export']).default('rest'),
@@ -90,10 +93,17 @@ const defaultsSchema = z
 
 export type Defaults = z.infer<typeof defaultsSchema>;
 
-// Job-level nested objects must not carry their own defaults, or a job that sets
-// one budget field would silently reset the others to built-in defaults instead
-// of inheriting them from `defaults`.
-const jobSchema = defaultsSchema
+/** The shape with every `.default()` removed: zod applies defaults even inside `.partial()`. */
+function withoutDefaults<T extends z.ZodRawShape>(shape: T) {
+  return Object.fromEntries(Object.entries(shape).map(([k, s]) => [k, s instanceof z.ZodDefault ? s.unwrap() : s])) as {
+    [K in keyof T]: T[K] extends z.ZodDefault<infer I> ? I : T[K];
+  };
+}
+
+// A job must carry no defaults of its own, top-level or nested, or a key it leaves out
+// would silently get the built-in default instead of inheriting it from `defaults`.
+const jobSchema = z
+  .object(withoutDefaults(defaultsSchema.shape))
   .partial()
   .extend({
     name: z
@@ -139,21 +149,21 @@ const jobSchema = defaultsSchema
   .strict()
   .superRefine((job, ctx) => {
     if ((job.sink ?? 'rest') === 'rest' && !job.agentId) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'agentId is required when sink is "rest"' });
+      ctx.addIssue({ code: 'custom', message: 'agentId is required when sink is "rest"' });
     }
   });
 
 export const configSchema = z
   .object({
     version: z.literal(1),
-    defaults: defaultsSchema.default({}),
+    defaults: defaultsSchema.prefault({}),
     jobs: z.array(jobSchema).min(1),
   })
   .strict()
   .superRefine((cfg, ctx) => {
     const seen = new Set<string>();
     for (const j of cfg.jobs) {
-      if (seen.has(j.name)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `duplicate job name "${j.name}"` });
+      if (seen.has(j.name)) ctx.addIssue({ code: 'custom', message: `duplicate job name "${j.name}"` });
       seen.add(j.name);
     }
   });

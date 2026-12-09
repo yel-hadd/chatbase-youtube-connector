@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-TypeScript (ESM, Node ≥ 22) CLI that syncs YouTube transcripts into a Chatbase agent's text sources, or into upload-ready files (export mode). User docs: `README.md`, `docs/configuration.md`. Contributor guide with the full layout and extension recipes (new sink, new provider): `CONTRIBUTING.md`.
+TypeScript (ESM, Node ≥ 22.12) CLI that syncs YouTube transcripts into a Chatbase agent's text sources, or into upload-ready files (export mode). User docs: `README.md`, `docs/configuration.md`. Contributor guide with the full layout and extension recipes (new sink, new provider): `CONTRIBUTING.md`.
 
 ## Commands
 

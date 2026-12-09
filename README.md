@@ -26,12 +26,12 @@ You need three things:
 
 Then pick where it runs:
 
-| Setup                                                       | Pick it when                                                               | Needs                       |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------- |
-| [GitHub Actions](#quick-start-github-actions) (recommended) | You want a daily sync with no server to look after                         | A GitHub repository         |
-| [Docker on a server](#quick-start-docker-on-a-server)       | You already run a VPS, or your company does not use GitHub                 | Docker with Compose         |
-| [Command line](#command-line)                               | You want to try it on your own computer, or run it from your own scheduler | Node.js 22 or newer and git |
-| [Export mode](#chatbase-free-or-hobby-export-mode)          | Your Chatbase plan is Free or Hobby (no API access)                        | Any of the above            |
+| Setup                                                       | Pick it when                                                               | Needs                          |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------ |
+| [GitHub Actions](#quick-start-github-actions) (recommended) | You want a daily sync with no server to look after                         | A GitHub repository            |
+| [Docker on a server](#quick-start-docker-on-a-server)       | You already run a VPS, or your company does not use GitHub                 | Docker with Compose            |
+| [Command line](#command-line)                               | You want to try it on your own computer, or run it from your own scheduler | Node.js 22.12 or newer and git |
+| [Export mode](#chatbase-free-or-hobby-export-mode)          | Your Chatbase plan is Free or Hobby (no API access)                        | Any of the above               |
 
 ## Quick start: GitHub Actions
 
@@ -119,7 +119,7 @@ What is in `out/<job name>/`:
 
 ## Command line
 
-Requires Node.js 22 or newer and git. npm downloads and builds the tool from GitHub the first time:
+Requires Node.js 22.12 or newer and git. npm downloads and builds the tool from GitHub the first time:
 
 ```bash
 npx github:yel-hadd/chatbase-youtube-connector#v1 init            # write a starter chatbase-youtube.yaml

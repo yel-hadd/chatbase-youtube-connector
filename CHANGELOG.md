@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- Config errors use zod 4's wording, and a source with a wrong or extra key now says it needs exactly one of `channel`, `playlist` or `video`.
 - Node.js 22.12 or newer is required (was 22.0), as the updated CLI and test dependencies need it.
 - Commands now reject unexpected extra arguments (`validate extra`) instead of ignoring them.
 

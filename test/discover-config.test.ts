@@ -93,6 +93,40 @@ jobs:
     const [job] = parseConfig(cfg, {});
     expect(job!.budget).toMatchObject({ maxUsdPerRun: 9, maxNewVideosPerRun: 3 });
   });
+  it('fills every built-in default when the config sets none, so the spend guard is never off', () => {
+    const [job] = parseConfig(
+      `version: 1
+jobs:
+  - name: a
+    agentId: x
+    sources: [{ video: "tM3wpoieYTc" }]
+`,
+      {},
+    );
+    expect(job!.budget).toEqual({ maxUsdPerRun: 5, maxNewVideosPerRun: 200, maxDeletesPerRun: 10 });
+    expect(job!.aiFallback).toMatchObject({ enabled: false, maxMinutesPerRun: 60, skipLongerThanMin: 90 });
+    expect(job!.pricing).toEqual({ transcriptUsd: 0.001, aiMinuteUsd: 0.012 });
+    expect(job!.filters).toEqual({ titleInclude: [], titleExclude: [] });
+    expect(job!).toMatchObject({ languages: ['en'], minDurationSec: 60, maxVideos: 500, prune: false });
+  });
+  it('lets a job inherit top-level defaults instead of built-in ones', () => {
+    const [job] = parseConfig(
+      `version: 1
+defaults:
+  languages: [de]
+  minDurationSec: 0
+  prune: true
+  budget: { maxUsdPerRun: 9 }
+jobs:
+  - name: a
+    agentId: x
+    sources: [{ video: "tM3wpoieYTc" }]
+`,
+      {},
+    );
+    expect(job!).toMatchObject({ languages: ['de'], minDurationSec: 0, prune: true });
+    expect(job!.budget.maxUsdPerRun).toBe(9);
+  });
 });
 
 describe('filters', () => {

@@ -1,7 +1,7 @@
 # Copy to .github/workflows/chatbase-youtube.yml in the repository that holds chatbase-youtube.yaml.
 # Adds new videos every day; re-checks every video every Sunday
 # (adds missing ones, picks up edited captions and, with prune: true, removes deleted videos).
-# Needs: secrets APIFY_TOKEN and CHATBASE_API_KEY, variable CHATBASE_AGENT_ID
+# Needs: secrets APIFY_TOKEN and CHATBASE_API_KEY, variable CHATBASE_AGENT_ID (a secret works too)
 # (Settings -> Secrets and variables -> Actions). Change the cron times if you like (UTC);
 # if you change the Sunday one, change it in the `full:` expression below too.
 name: Sync YouTube to Chatbase
@@ -49,9 +49,10 @@ jobs:
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           CHATBASE_API_KEY: ${{ secrets.CHATBASE_API_KEY }}
-          CHATBASE_AGENT_ID: ${{ vars.CHATBASE_AGENT_ID }}
+          CHATBASE_AGENT_ID: ${{ vars.CHATBASE_AGENT_ID || secrets.CHATBASE_AGENT_ID }}
       - uses: actions/cache/save@v6
-        if: always()
+        # Only when there is something to save (the folder appears once a video is skipped).
+        if: always() && hashFiles('.chatbase-youtube/**') != ''
         with:
           path: .chatbase-youtube
           key: chatbase-youtube-state-${{ github.run_id }}

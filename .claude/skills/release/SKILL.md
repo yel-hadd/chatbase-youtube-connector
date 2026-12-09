@@ -13,7 +13,7 @@ Follow the protocol in `CONTRIBUTING.md` → "Releases"; this skill only runs it
 
 - Read `## [Unreleased]` in `CHANGELOG.md`. Empty → stop: nothing to release.
 - Read the current version from `package.json` and the latest `vX.Y.Z` tag (`git tag -l 'v*.*.*' --sort=-v:refname | head -1`); they must agree.
-- Use `$ARGUMENTS` if given. Otherwise propose one: while 0.x, a breaking change (removed option or input, changed exit-code meaning, dropped Node version, changed report schema) bumps the minor, anything else the patch. Say which entry drove the choice.
+- Use `$ARGUMENTS` if given. Otherwise propose one using the definition of breaking in `CONTRIBUTING.md` → "Releases" (0.x: breaking bumps the minor, anything else the patch). Say which entry drove the choice.
 
 ## 2. Prepare on a branch
 

@@ -63,6 +63,8 @@ export function record(r: JobReport, v: VideoResult): void {
   r.videos.push(v);
 }
 
+// An estimate is a ceiling, so it is rounded up to the cents shown (sub-cent amounts keep 4 decimals).
+const ceilCents = (n: number): number => (n < 0.01 ? n : Math.ceil(n * 100 - 1e-9) / 100);
 const usd = (n: number): string => `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`;
 
 export function renderSummary(run: RunReport): string {
@@ -77,8 +79,10 @@ export function renderSummary(run: RunReport): string {
       '|---|---|---|---|---|---|---|---|',
       `| ${c.created} | ${c.updated} | ${c.deleted} | ${c.unchanged} | ${c.skipped} | ${c.excluded} | ${c.failed} | ${c.planned} |`,
       '',
-      `Spend: up to ${usd(j.spend.estimatedMaxUsd)} estimated${j.spend.actualUsd !== undefined ? `, ${usd(j.spend.actualUsd)} Apify-reported run usage` : ''}.`,
+      `Spend: up to ${usd(ceilCents(j.spend.estimatedMaxUsd))} estimated${j.spend.actualUsd !== undefined ? `, ${usd(j.spend.actualUsd)} Apify-reported run usage` : ''}.`,
     );
+    if (j.dryRun && !j.aborted)
+      lines.push('', 'Dry run: nothing was spent or changed. "Planned" rows are what a real sync would do.');
     const changed = j.videos.filter(
       (v) =>
         ['created', 'updated', 'deleted', 'failed', 'planned'].includes(v.action) ||
@@ -88,7 +92,7 @@ export function renderSummary(run: RunReport): string {
       lines.push('', '| Video | Action | Detail |', '|---|---|---|');
       for (const v of changed.slice(0, 50)) {
         lines.push(
-          `| [${(v.title ?? v.videoId).replace(/\|/g, '/')}](https://youtu.be/${v.videoId}) | ${v.action} | ${v.detail ?? ''} |`,
+          `| ${v.videoId === '-' ? 'all sources' : `[${(v.title ?? v.videoId).replace(/\|/g, '/')}](https://youtu.be/${v.videoId})`} | ${v.action} | ${v.detail ?? ''} |`,
         );
       }
       if (changed.length > 50) lines.push(`| … | ${changed.length - 50} more | |`);

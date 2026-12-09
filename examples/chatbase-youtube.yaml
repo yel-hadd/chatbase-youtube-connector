@@ -3,7 +3,8 @@
 # Set CHATBASE_AGENT_ID in the environment, or replace the agentId value with the ID itself.
 # On Chatbase Free/Hobby: add `sink: export` to the job and delete the agentId line.
 # Every option: docs/configuration.md. Check this file with the `validate` command
-# (e.g. `npx github:yel-hadd/chatbase-youtube-connector#v1 validate`).
+# (CLI: `npx github:yel-hadd/chatbase-youtube-connector#v1 validate`;
+# Docker: `docker compose run --rm chatbase-youtube-sync validate`).
 version: 1
 defaults:
   languages: [en] # caption languages, in order of preference
@@ -27,8 +28,8 @@ jobs:
     agentId: ${CHATBASE_AGENT_ID}
     sources:
       - channel: '@YourChannel'
-      # - playlist: "PLxxxxxxxxxxxxxxxx"
-      # - video: "https://www.youtube.com/watch?v=xxxxxxxxxxx"
+      # - playlist: 'https://www.youtube.com/playlist?list=YOUR_PLAYLIST_ID'
+      # - video: 'https://youtu.be/YOUR_VIDEO_ID'
     filters:
       titleExclude: ['(?i)#shorts|teaser|trailer']
       # publishedAfter: "2024-01-01"

@@ -24,7 +24,16 @@ const refString = z.string().refine((s) => classifyRef(s) !== undefined, 'not a 
 const sourceSchema = z.union(
   [
     z.object({ channel: z.string().min(2) }).strict(),
-    z.object({ playlist: z.string().min(2) }).strict(),
+    z
+      .object({
+        playlist: z
+          .string()
+          .refine(
+            (s) => classifyRef(s)?.kind === 'playlist',
+            'not a YouTube playlist URL or ID (…/playlist?list=PL… or PL…)',
+          ),
+      })
+      .strict(),
     z.object({ video: z.string().refine((s) => parseVideoId(s) !== undefined, 'not a YouTube video URL/ID') }).strict(),
   ],
   { error: 'a source needs exactly one of channel, playlist or video' },

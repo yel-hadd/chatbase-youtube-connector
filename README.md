@@ -35,7 +35,7 @@ Then pick where it runs:
 
 ## Quick start: GitHub Actions
 
-1. **Add a config file.** In a GitHub repository (a new private one is fine), create `chatbase-youtube.yaml`:
+1. **Add a config file.** In a GitHub repository (a new private one is fine), click **Add file → Create new file**, name it `chatbase-youtube.yaml` (at the top level, not in a folder), paste this, put your own channel handle in place of `@YourChannel`, and click **Commit changes**:
 
    ```yaml
    version: 1
@@ -50,14 +50,14 @@ Then pick where it runs:
 
 2. **Add your credentials** under the repository's **Settings → Secrets and variables → Actions**:
    - on the **Secrets** tab: `APIFY_TOKEN` and `CHATBASE_API_KEY`;
-   - on the **Variables** tab: `CHATBASE_AGENT_ID` (it is not secret).
+   - on the **Variables** tab: `CHATBASE_AGENT_ID` (it is not secret; the Secrets tab works too).
 
-3. **Add the workflow.** Copy [`examples/workflows/daily-sync.yml`](examples/workflows/daily-sync.yml) to `.github/workflows/chatbase-youtube.yml` and commit it. Then open the **Actions** tab, choose **Sync YouTube to Chatbase → Run workflow**:
-   - first with **Plan only** ticked, to see what would happen;
+3. **Add the workflow.** Open [`examples/workflows/daily-sync.yml`](examples/workflows/daily-sync.yml) and copy its contents. In your repository, click **Add file → Create new file**, type `.github/workflows/chatbase-youtube.yml` as the name (the slashes create the folders), paste, and click **Commit changes**. Then open the **Actions** tab, choose **Sync YouTube to Chatbase → Run workflow**:
+   - first with **Plan only** ticked: it checks your keys, agent and channel, and shows what would happen, without spending anything;
    - then with **Full re-check** ticked, to load every existing video;
    - after that it runs by itself: new videos daily, a full re-check every Sunday.
 
-Each run's summary appears on the run page, and `report.json` is attached as an artifact. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
+Each run's summary appears on the run page, and `report.json` is attached as an artifact. To check it worked, open your agent in Chatbase: each video is a text source whose name starts with `YT·`. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
 
 > **Why a full run first?** The daily run only looks at a channel's newest 15 videos (the RSS feed, which is free). A full run lists every upload through Apify, so use it once to load your back catalogue.
 
@@ -69,11 +69,11 @@ sudo chown 1000:1000 data   # the container runs as uid 1000 and writes its repo
 curl -O https://raw.githubusercontent.com/yel-hadd/chatbase-youtube-connector/main/docker-compose.yml
 curl -o chatbase-youtube.yaml https://raw.githubusercontent.com/yel-hadd/chatbase-youtube-connector/main/examples/chatbase-youtube.yaml
 # edit chatbase-youtube.yaml: put your channel under sources:
-printf 'APIFY_TOKEN=...\nCHATBASE_API_KEY=...\nCHATBASE_AGENT_ID=...\n' > .env && chmod 600 .env   # then put your real values in .env
+printf 'APIFY_TOKEN=\nCHATBASE_API_KEY=\nCHATBASE_AGENT_ID=\n' > .env && chmod 600 .env   # then fill in the three values (see Before you start)
 
-docker compose run --rm chatbase-youtube-sync doctor               # checks keys, plan, agent, channel; spends nothing
-docker compose run --rm chatbase-youtube-sync sync --dry-run       # shows the plan
-docker compose run --rm chatbase-youtube-sync sync --full          # one-off: loads every existing video
+docker compose run --rm chatbase-youtube-sync doctor                      # checks keys, plan, agent, channel; spends nothing
+docker compose run --rm chatbase-youtube-sync --pretty sync --dry-run     # shows the plan
+docker compose run --rm chatbase-youtube-sync --pretty sync --full        # one-off: loads every existing video
 docker compose up -d                                               # then: daily sync + weekly full re-check
 ```
 
@@ -88,10 +88,13 @@ Arguments after the service name go straight to the CLI, so every [command](#com
 | `HEALTHCHECK_URL`                            | Scheduled runs ping it on start (`/start`), success, and failure (`/<exit code>`), healthchecks.io style |
 | `REPORT_WEBHOOK_URL`                         | Receives `report.json` as a JSON POST after every scheduled run                                          |
 | `CONFIG`                                     | Config path inside the container. Default `/config/chatbase-youtube.yaml`                                |
+| `TZ`                                         | Time zone for both schedules, for example `Europe/Paris`. Default UTC                                    |
+
+After changing `.env`, run `docker compose up -d` (`restart` does not re-read it); the log then shows the new schedule. The container checks the config when it starts and stops with the error if it is wrong. To try a scheduled run now, including `HEALTHCHECK_URL` and `REPORT_WEBHOOK_URL`: `docker compose run --rm chatbase-youtube-sync --once`.
 
 The container runs as a non-root user with a read-only filesystem. To use systemd instead of the built-in scheduler, the unit files are in [`deploy/`](deploy).
 
-To update: `docker compose pull && docker compose up -d`. The `:latest` image is not pulled again on its own.
+To update: `docker compose pull && docker compose up -d`. The `:latest` image is not pulled again on its own. To uninstall: `docker compose down --rmi all`, then delete the folder (`sudo rm -rf` it, as `data/` belongs to uid 1000). Sources already in Chatbase stay until you delete them there.
 
 ## Chatbase Free or Hobby: export mode
 
@@ -104,18 +107,21 @@ Without API access, the connector writes one text file per video, and you upload
    jobs:
      - name: academy
        sink: export
+       budget: { storageLimitMb: 1 } # your plan's training limit: Free 1, Hobby 10
        sources:
          - channel: '@YourChannel'
    ```
 
-2. Run it with only `APIFY_TOKEN` set. [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) does this weekly on GitHub Actions and commits the files to your repository. Run it once with **Full re-check** ticked (CLI/Docker: `sync --full`) to export every existing video; later runs add new ones.
-3. Open `out/<job name>/CHANGES.txt`. It lists exactly which files to upload (or replace) and which to delete under **Sources → Files** in Chatbase.
+   Keep `storageLimitMb`: a big channel holds more text than Free or Hobby allows, and the run stops before it exports (and pays for) more than fits.
+
+2. Run it with only `APIFY_TOKEN` set: first with `sync --dry-run` to see the plan, then once with `sync --full` to export every existing video; later runs add new ones. On GitHub Actions, copy [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) to `.github/workflows/` (as in the [GitHub Actions quick start](#quick-start-github-actions)) and add `APIFY_TOKEN` under **Settings → Secrets and variables → Actions → Secrets**. It runs weekly and commits the files to your repository: run it first with **Plan only** ticked, then once with **Full re-check** ticked.
+3. Open `out/<job name>/CHANGES.txt` and do what it says under **Sources → Files** in Chatbase: first delete the files it lists, then upload the new ones. On GitHub, get the files with **Code → Download ZIP** on your repository's page.
 
 What is in `out/<job name>/`:
 
 - `<videoId>.txt`, one per video (very long videos get `<videoId>.p2.txt` and so on);
-- `CHANGES.txt`, the changes from the **latest run only**. Upload after every run, or look at its history in git;
-- `manifest.json`, which records what was exported. Keep it: without it, the next run rebuilds and pays for every video again.
+- `CHANGES.txt`, what to do in Chatbase after the **latest run**, with each video's title. Act on it after every run; on GitHub, each run's commit message repeats it, so the repository's **Commits** page lists every run;
+- `manifest.json`, which records what was exported. Never delete it or the folder: without it the run would pay again for videos you already have and list them as new, so it stops instead.
 
 ## Command line
 
@@ -124,7 +130,7 @@ Requires Node.js 22.12 or newer and git. npm downloads and builds the tool from 
 ```bash
 npx github:yel-hadd/chatbase-youtube-connector#v1 init            # write a starter chatbase-youtube.yaml
 # edit chatbase-youtube.yaml: put your channel under sources:
-export APIFY_TOKEN=... CHATBASE_API_KEY=... CHATBASE_AGENT_ID=...   # credentials come from environment variables only
+export APIFY_TOKEN='<Apify API token>' CHATBASE_API_KEY='<Chatbase API key>' CHATBASE_AGENT_ID='<agent ID>'   # read from the environment only
 npx github:yel-hadd/chatbase-youtube-connector#v1 doctor          # check keys, plan, agent and channels; spends nothing
 npx github:yel-hadd/chatbase-youtube-connector#v1 sync --dry-run  # show the plan
 ```
@@ -144,7 +150,7 @@ node dist/cli.js init                    # then the same steps as above, with no
 | `doctor`                   | Checks the Apify token, the Chatbase key, plan and agent, and each channel. Spends nothing                      |
 | `sync`                     | Adds new videos                                                                                                 |
 | `sync --full`              | Lists every video: adds missing ones, updates changed transcripts and, with `prune: true`, removes deleted ones |
-| `sync --dry-run`           | Shows what `sync` would do. No Apify spend, no writes (it still reads your Chatbase agent)                      |
+| `sync --dry-run`           | Shows what `sync` would do. No Apify spend, no writes except `report.json` (it still reads your Chatbase agent) |
 | `sync --job <name>`        | Runs one job from the config (`doctor --job` works too)                                                         |
 | `sync --allow-mass-delete` | Allows more deletions than `budget.maxDeletesPerRun`                                                            |
 | `sync --report <path>`     | Where to write the JSON report. Default `report.json`                                                           |
@@ -155,20 +161,20 @@ Every `sync` writes `report.json`: counts, each video's outcome, estimated and a
 
 ## Choose which videos go in
 
-Only what you list under `sources` is synced. Mix channels, playlists and single videos, and keep things out with `exclude` and `filters`:
+Only what you list under `sources` is synced. Mix channels, playlists and single videos, and keep things out with `exclude` and `filters`. This example uses Chatbase's own YouTube channel. To try it without any keys, replace the `agentId` line with `sink: export`: then `validate` and `sync --dry-run` work as is.
 
 ```yaml
 version: 1
 jobs:
-  - name: academy
+  - name: support
     agentId: ${CHATBASE_AGENT_ID}
     sources:
-      - channel: '@AcmeAcademy' # a whole channel
-      - playlist: 'PLxxxxxxxxxxxxxxxx' # or only some playlists
-      - video: 'https://youtu.be/xxxxxxxxxxx' # or single videos
-    exclude: # keep these out, even if a source includes them
-      - 'https://youtu.be/yyyyyyyyyyy'
-      - 'PLzzzzzzzzzzzzzzzz' # every video in this playlist
+      - channel: '@chatbase_' # a whole channel: handle, channel URL or UC… ID
+      - playlist: 'https://www.youtube.com/playlist?list=PLos3GBCBcmJVmiJzQrSixdxQ6pqZe9ExX' # a playlist: URL or ID
+      - video: 'https://youtu.be/tM3wpoieYTc' # a single video: URL or ID
+    exclude: # kept out even when a source above includes them
+      - 'https://www.youtube.com/playlist?list=PLos3GBCBcmJUl2GEtn3jjIQx5YLwPnoik' # every video in the Changelog playlist
+      - 'https://youtu.be/A-5U72lw7Hk' # one video
     filters:
       titleExclude: ['(?i)teaser|trailer']
       publishedAfter: '2024-01-01'
@@ -210,12 +216,12 @@ Storage: an hour of speech is roughly 55–65 KB of text. Chatbase plans allow 1
 
 ## Troubleshooting
 
-Start with `doctor`: it checks each credential and channel and spends nothing. Every run ends with an exit code. The error is in the log and, for a `sync` that got as far as starting a job, in `report.json`. With several jobs, the run exits with the highest of their codes, so check each job's entry in `report.json` (or the log) to see whether one also hit an unexpected error (1).
+Start with `doctor` (on GitHub Actions, a **Plan only** run): it checks each credential and channel and spends nothing. Every run ends with an exit code. The error is in the log and, for a `sync` that got as far as starting a job, in `report.json`. With several jobs, the run exits with the highest of their codes, so check each job's entry in `report.json` (or the log) to see whether one also hit an unexpected error (1).
 
 | Exit code | Meaning                                                                                                                                  |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | 0         | Success                                                                                                                                  |
-| 1         | Unexpected error (for example an Apify run failed or timed out)                                                                          |
+| 1         | Unexpected error (for example an Apify run failed or timed out), or a command-line usage error                                           |
 | 2         | Config problem                                                                                                                           |
 | 3         | A budget, storage or delete cap stopped the run, or part of it                                                                           |
 | 4         | Partial failure: some videos failed, the rest are synced                                                                                 |
@@ -223,10 +229,10 @@ Start with `doctor`: it checks each credential and channel and spends nothing. E
 
 | Message                                                                          | Exit | Fix                                                                                                                                                                                                                       |
 | -------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environment variable CHATBASE_AGENT_ID is referenced in the config but not set` | 2    | Set that variable. On GitHub, the example workflow reads `CHATBASE_AGENT_ID` from **Variables**, not Secrets. In export mode, delete the `agentId` line.                                                                  |
+| `environment variable CHATBASE_AGENT_ID is referenced in the config but not set` | 2    | Set that variable. On GitHub, add it under **Settings → Secrets and variables → Actions**. In export mode, delete the `agentId` line.                                                                                     |
 | `config is invalid:` followed by a list                                          | 2    | Each line names the key and the problem. Unknown keys are rejected, so check spelling against [docs/configuration.md](docs/configuration.md).                                                                             |
 | `cannot read config file …`                                                      | 2    | Wrong path. Pass `-c <path>`; in Docker the file must be mounted at `/config/chatbase-youtube.yaml`.                                                                                                                      |
-| `could not resolve YouTube channel "…"`                                          | 2    | Use the channel's `UC…` ID or its full URL instead of the handle.                                                                                                                                                         |
+| `could not resolve YouTube channel "…"`                                          | 2    | Check the handle (as in youtube.com/@YourHandle), or use the channel's `UC…` ID or full URL.                                                                                                                              |
 | `Chatbase agent "…" was not found. Check agentId.`                               | 2    | Check the agent ID, and that the API key comes from the workspace that owns the agent.                                                                                                                                    |
 | `Chatbase API v2 needs the Standard plan or higher…`                             | 5    | Upgrade, or use [export mode](#chatbase-free-or-hobby-export-mode).                                                                                                                                                       |
 | `CHATBASE_API_KEY is not set` / `Chatbase rejected the API key (401)`            | 5    | Set or replace `CHATBASE_API_KEY`.                                                                                                                                                                                        |

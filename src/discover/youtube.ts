@@ -21,14 +21,22 @@ export async function resolveChannelId(input: string, fetchFn: FetchFn = fetch):
   else url = `https://www.youtube.com/@${s}`;
   const html = await withRetry(`resolve ${s}`, async () => {
     const res = await fetchFn(url, { headers: { 'user-agent': UA, 'accept-language': 'en' } });
+    if (res.status === 404) throw notFound(input, url);
     if (!res.ok) throw new HttpError(res.status, undefined, `YouTube ${url}: HTTP ${res.status}`);
     return res.text();
   });
   const m =
     /<link rel="canonical" href="https:\/\/www\.youtube\.com\/channel\/(UC[A-Za-z0-9_-]{22})"/.exec(html) ??
     /"externalId":"(UC[A-Za-z0-9_-]{22})"/.exec(html);
-  if (!m) throw new UserError(`could not resolve YouTube channel "${input}"`, ExitCode.ConfigInvalid);
+  if (!m) throw notFound(input, url);
   return m[1]!;
+}
+
+function notFound(input: string, url: string): UserError {
+  return new UserError(
+    `could not resolve YouTube channel "${input}": ${url} does not exist. Check the handle (as in youtube.com/@YourHandle), or use the channel's URL or UC… ID`,
+    ExitCode.ConfigInvalid,
+  );
 }
 
 export function playlistIdOf(input: string): string {

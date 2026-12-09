@@ -24,7 +24,10 @@ const env = (k: string): string => process.env[k] ?? '';
 function makeSink(job: Job): Sink {
   if (job.sink === 'export') return new ExportSink(join(job.exportDir, job.name));
   if (!env('CHATBASE_API_KEY')) {
-    throw new UserError('CHATBASE_API_KEY is not set (needed for sink: rest)', ExitCode.AuthOrPlan);
+    throw new UserError(
+      'CHATBASE_API_KEY is not set (needed for sink: rest, also for --dry-run). Set it, or use sink: export, which needs no Chatbase key',
+      ExitCode.AuthOrPlan,
+    );
   }
   // The schema requires agentId whenever sink is rest.
   return new ChatbaseRestSink(env('CHATBASE_API_KEY'), job.agentId!);
@@ -37,7 +40,11 @@ function makeProvider(job: Job): ApifyTranscriptProvider {
 function selectJobs(jobs: Job[], name?: string): Job[] {
   if (!name) return jobs;
   const j = jobs.filter((x) => x.name === name);
-  if (!j.length) throw new UserError(`no job named "${name}" in the config`, ExitCode.ConfigInvalid);
+  if (!j.length)
+    throw new UserError(
+      `no job named "${name}" in the config (jobs: ${jobs.map((x) => x.name).join(', ')})`,
+      ExitCode.ConfigInvalid,
+    );
   return j;
 }
 
@@ -51,6 +58,15 @@ async function main(): Promise<number> {
     .name('chatbase-youtube-sync')
     .description('Keep a Chatbase AI agent trained on YouTube videos, with timestamped answers.')
     .version(VERSION)
+    .addHelpText(
+      'after',
+      `
+Getting started: init, edit the file, validate, doctor, sync --dry-run, then sync.
+Environment: APIFY_TOKEN (transcripts), CHATBASE_API_KEY and the agent ID (sink: rest, also for --dry-run),
+             YOUTUBE_API_KEY (optional: playlists over 100 videos), LOG_LEVEL.
+Exit codes:  0 ok, 1 unexpected or usage error, 2 config, 3 budget/storage/delete cap, 4 partial failure, 5 credentials or plan.
+Docs:        https://github.com/yel-hadd/chatbase-youtube-connector#readme`,
+    )
     .option('-c, --config <path>', 'config file', 'chatbase-youtube.yaml')
     .addOption(
       new Option('--log-level <level>', 'log level (default: $LOG_LEVEL or info)').choices([
@@ -90,6 +106,9 @@ async function main(): Promise<number> {
       for (const job of jobs) {
         log.info('job start', { job: job.name, sink: job.sink, full: o.full, dryRun: o.dryRun });
         try {
+          // A plan-only run is often the only check a GitHub user runs: prove the token (free) too.
+          if (o.dryRun && env('APIFY_TOKEN')) await makeProvider(job).check();
+          else if (o.dryRun) log.warn('APIFY_TOKEN is not set: the dry run is free, but a real sync needs it');
           const skipCache = new SkipCache(
             join(job.stateDir, `${job.name}.json`),
             job.recheckSkippedAfterDays,
@@ -173,7 +192,9 @@ async function main(): Promise<number> {
         if (e instanceof UserError) throw e;
       }
       await writeFile(path, STARTER, 'utf8');
-      process.stdout.write(`wrote ${path}\n`);
+      process.stdout.write(
+        `wrote ${path}\nNext: put your channel under sources:, then run validate, doctor and sync --dry-run.\nOn Chatbase Free or Hobby (no API): set sink: export and delete the agentId line.\n`,
+      );
     });
 
   await program.parseAsync(process.argv);
@@ -189,7 +210,7 @@ defaults:
   budget: { maxUsdPerRun: 5 }
 jobs:
   - name: my-channel
-    agentId: \${CHATBASE_AGENT_ID}
+    agentId: \${CHATBASE_AGENT_ID}  # delete this line with sink: export
     sink: rest            # or "export" on Chatbase Free/Hobby
     sources:
       - channel: "@YourChannel"

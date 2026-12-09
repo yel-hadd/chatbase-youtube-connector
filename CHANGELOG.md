@@ -4,11 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
 ### Changed
 
+- **Breaking:** Node.js 22.12 or newer is required (was 22.0), as the updated CLI and test dependencies need it.
+- **Breaking:** commands reject unexpected extra arguments (`validate extra`) instead of ignoring them.
+- Dependencies: commander 15, zod 4 and fast-xml-parser 5. The resolved config and the sync plan are unchanged.
 - Config errors use zod 4's wording, and a source with a wrong or extra key now says it needs exactly one of `channel`, `playlist` or `video`.
-- Node.js 22.12 or newer is required (was 22.0), as the updated CLI and test dependencies need it.
-- Commands now reject unexpected extra arguments (`validate extra`) instead of ignoring them.
 - A channel handle that does not exist is a config error (exit 2) that says what to check, instead of a raw `HTTP 404`. A playlist source must be a playlist URL or ID; a video URL is rejected by `validate`.
 - `sync --dry-run` exits 4 when a source could not be listed (it exited 0), checks the Apify token when `APIFY_TOKEN` is set, says in the summary that nothing was spent, and no longer creates the export folder.
 - `CHANGES.txt` (export mode) lists each video's title, puts deletions first (including the old copy of a changed video) and says when there is nothing to do.
@@ -85,6 +88,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Safety: worst-case spend estimate before any Apify run, a storage limit, a delete cap, a skip cache for unusable videos, `--dry-run` and `doctor`.
 - GitHub Action, Docker image (scheduled or `--once`), systemd units, JSON run report and GitHub step summary.
 
-[Unreleased]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/yel-hadd/chatbase-youtube-connector/releases/tag/v0.1.0

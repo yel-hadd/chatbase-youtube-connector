@@ -1,19 +1,22 @@
 // The run report: report.json (machine-readable, schemaVersion bumps on breaking changes)
 // and the Markdown summary printed to stdout and to the GitHub Actions step summary.
 import { appendFile, writeFile } from 'node:fs/promises';
+import type { Defaults } from './config/schema.js';
+import { redact } from './util/log.js';
 
 export const REPORT_SCHEMA_VERSION = 1;
 
 export interface VideoResult {
   videoId: string;
   title?: string;
+  /** planned: dry run, would create/update/delete; skipped: no captions (remembered) or storage cap reached; excluded: kept out by config, never transcribed; unchanged: already in the agent. */
   action: 'created' | 'updated' | 'deleted' | 'unchanged' | 'excluded' | 'failed' | 'planned' | 'skipped';
   detail?: string;
 }
 
 export interface JobReport {
   job: string;
-  sink: 'rest' | 'export';
+  sink: Defaults['sink'];
   mode: 'incremental' | 'full';
   dryRun: boolean;
   startedAt: string;
@@ -38,7 +41,7 @@ export interface RunReport {
 
 export function newJobReport(
   job: string,
-  sink: 'rest' | 'export',
+  sink: Defaults['sink'],
   mode: 'incremental' | 'full',
   dryRun: boolean,
 ): JobReport {
@@ -79,7 +82,7 @@ export function renderSummary(run: RunReport): string {
     const changed = j.videos.filter(
       (v) =>
         ['created', 'updated', 'deleted', 'failed', 'planned'].includes(v.action) ||
-        (v.action === 'skipped' && v.detail === 'storage limit reached'),
+        (v.action === 'skipped' && v.detail === 'storage limit reached'), // must match the detail set in sync.ts apply()
     );
     if (changed.length) {
       lines.push('', '| Video | Action | Detail |', '|---|---|---|');
@@ -97,7 +100,7 @@ export function renderSummary(run: RunReport): string {
 }
 
 export async function writeReports(run: RunReport, reportPath: string): Promise<void> {
-  await writeFile(reportPath, JSON.stringify(run, null, 2) + '\n', 'utf8');
+  await writeFile(reportPath, redact(JSON.stringify(run, null, 2)) + '\n', 'utf8');
   const summary = process.env.GITHUB_STEP_SUMMARY;
-  if (summary) await appendFile(summary, renderSummary(run) + '\n', 'utf8');
+  if (summary) await appendFile(summary, redact(renderSummary(run)) + '\n', 'utf8');
 }

@@ -27,9 +27,11 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 22
+        # v5+ auto-caches from the caller repo's package.json, which may have no lockfile.
+        package-manager-cache: false
     # Build from the action's own source at the ref you pinned (e.g. @v1), so the
     # action never depends on a separately published package.
     - shell: bash

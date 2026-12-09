@@ -30,7 +30,7 @@ Then pick where it runs:
 | ----------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------- |
 | [GitHub Actions](#quick-start-github-actions) (recommended) | You want a daily sync with no server to look after                         | A GitHub repository         |
 | [Docker on a server](#quick-start-docker-on-a-server)       | You already run a VPS, or your company does not use GitHub                 | Docker with Compose         |
-| [Command line](#command-line)                               | You want to try it on your own computer, or run it from your own scheduler | Node.js 20 or newer and git |
+| [Command line](#command-line)                               | You want to try it on your own computer, or run it from your own scheduler | Node.js 22 or newer and git |
 | [Export mode](#chatbase-free-or-hobby-export-mode)          | Your Chatbase plan is Free or Hobby (no API access)                        | Any of the above            |
 
 ## Quick start: GitHub Actions
@@ -77,17 +77,21 @@ docker compose run --rm chatbase-youtube-sync sync --full          # one-off: lo
 docker compose up -d                                               # then: daily sync + weekly full re-check
 ```
 
+`docker compose logs -f` shows the schedule at startup and each run's output. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
+
 Arguments after the service name go straight to the CLI, so every [command](#command-line) works this way. The `data` folder holds `report.json`, the skip cache (`.chatbase-youtube/`) and, in export mode, the files to upload (`out/`).
 
-| Variable (in `.env` or `docker-compose.yml`) | Effect                                                                                   |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `SCHEDULE`                                   | Cron schedule for the normal sync. Default `17 6 * * *` (daily, 06:17 UTC)               |
-| `FULL_SCHEDULE`                              | Cron schedule for the full re-check. Default `43 4 * * 0` (Sundays)                      |
-| `HEALTHCHECK_URL`                            | Pinged on start (`/start`), success, and failure (`/<exit code>`), healthchecks.io style |
-| `REPORT_WEBHOOK_URL`                         | Receives `report.json` as a JSON POST after every scheduled run                          |
-| `CONFIG`                                     | Config path inside the container. Default `/config/chatbase-youtube.yaml`                |
+| Variable (in `.env` or `docker-compose.yml`) | Effect                                                                                                   |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `SCHEDULE`                                   | Cron schedule for the normal sync. Default `17 6 * * *` (daily, 06:17 UTC)                               |
+| `FULL_SCHEDULE`                              | Cron schedule for the full re-check. Default `43 4 * * 0` (Sundays)                                      |
+| `HEALTHCHECK_URL`                            | Scheduled runs ping it on start (`/start`), success, and failure (`/<exit code>`), healthchecks.io style |
+| `REPORT_WEBHOOK_URL`                         | Receives `report.json` as a JSON POST after every scheduled run                                          |
+| `CONFIG`                                     | Config path inside the container. Default `/config/chatbase-youtube.yaml`                                |
 
 The container runs as a non-root user with a read-only filesystem. To use systemd instead of the built-in scheduler, the unit files are in [`deploy/`](deploy).
+
+To update: `docker compose pull && docker compose up -d`. The `:latest` image is not pulled again on its own.
 
 ## Chatbase Free or Hobby: export mode
 
@@ -104,7 +108,7 @@ Without API access, the connector writes one text file per video, and you upload
          - channel: '@YourChannel'
    ```
 
-2. Run it with only `APIFY_TOKEN` set. [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) does this weekly on GitHub Actions and commits the files to your repository.
+2. Run it with only `APIFY_TOKEN` set. [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) does this weekly on GitHub Actions and commits the files to your repository. Run it once with **Full re-check** ticked (CLI/Docker: `sync --full`) to export every existing video; later runs add new ones.
 3. Open `out/<job name>/CHANGES.txt`. It lists exactly which files to upload (or replace) and which to delete under **Sources → Files** in Chatbase.
 
 What is in `out/<job name>/`:
@@ -115,12 +119,14 @@ What is in `out/<job name>/`:
 
 ## Command line
 
-Requires Node.js 20 or newer and git. npm downloads and builds the tool from GitHub the first time:
+Requires Node.js 22 or newer and git. npm downloads and builds the tool from GitHub the first time:
 
 ```bash
-npx github:yel-hadd/chatbase-youtube-connector init            # write a starter chatbase-youtube.yaml
-npx github:yel-hadd/chatbase-youtube-connector doctor          # check keys, plan, agent and channels; spends nothing
-npx github:yel-hadd/chatbase-youtube-connector sync --dry-run  # show the plan
+npx github:yel-hadd/chatbase-youtube-connector#v1 init            # write a starter chatbase-youtube.yaml
+# edit chatbase-youtube.yaml: put your channel under sources:
+export APIFY_TOKEN=... CHATBASE_API_KEY=... CHATBASE_AGENT_ID=...   # credentials come from environment variables only
+npx github:yel-hadd/chatbase-youtube-connector#v1 doctor          # check keys, plan, agent and channels; spends nothing
+npx github:yel-hadd/chatbase-youtube-connector#v1 sync --dry-run  # show the plan
 ```
 
 Or clone it once and run it directly:
@@ -128,10 +134,8 @@ Or clone it once and run it directly:
 ```bash
 git clone https://github.com/yel-hadd/chatbase-youtube-connector && cd chatbase-youtube-connector
 npm ci                                   # also builds dist/
-node dist/cli.js -c /path/to/chatbase-youtube.yaml doctor
+node dist/cli.js init                    # then the same steps as above, with node dist/cli.js in place of npx
 ```
-
-Credentials are read from environment variables only (`export APIFY_TOKEN=...` and so on).
 
 | Command                    | What it does                                                                                                    |
 | -------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -145,9 +149,9 @@ Credentials are read from environment variables only (`export APIFY_TOKEN=...` a
 | `sync --allow-mass-delete` | Allows more deletions than `budget.maxDeletesPerRun`                                                            |
 | `sync --report <path>`     | Where to write the JSON report. Default `report.json`                                                           |
 
-Global options go before the command: `-c <path>` for the config file (default `chatbase-youtube.yaml`), `--pretty` for readable logs instead of JSON lines, `--log-level debug|info|warn|error`.
+Global options go before the command: `-c <path>` for the config file (default `chatbase-youtube.yaml`), `--pretty` for readable logs instead of JSON lines (automatic in a terminal), `--log-level debug|info|warn|error` (or the `LOG_LEVEL` environment variable).
 
-Every `sync` writes `report.json`: counts, each video's outcome, estimated and actual spend, and storage used before and after. In GitHub Actions the same summary appears on the run page.
+Every `sync` writes `report.json`: counts, each video's outcome, estimated and actual spend, and storage used before and after. In GitHub Actions the same summary appears on the run page. Finish by [telling the agent to cite timestamps](#make-the-agent-cite-timestamps).
 
 ## Choose which videos go in
 
@@ -179,12 +183,12 @@ Every option is in [docs/configuration.md](docs/configuration.md). One config ca
 YouTube RSS / playlist page ─► Apify transcript Actor ─► timestamped Markdown ─► diff vs Chatbase ─► create / update / delete text sources
 ```
 
-| Run                    | Finds videos through                                                    | What it does                                                                                                       |
-| ---------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `sync` (daily)         | Free: channel RSS feed (newest 15), playlists in full                   | Transcribes and adds videos the agent does not have yet                                                            |
-| `sync --full` (weekly) | Every upload, including Shorts and live recordings, listed by the Actor | Also adds missing videos, updates changed transcripts and, with `prune: true`, removes videos deleted from YouTube |
+| Run                    | Finds videos through                                                                | What it does                                                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `sync` (daily)         | Free: channel RSS feed (newest 15), playlists (first 100; all with YOUTUBE_API_KEY) | Transcribes and adds videos the agent does not have yet                                                            |
+| `sync --full` (weekly) | Every upload, including Shorts and live recordings, listed by the Actor             | Also adds missing videos, updates changed transcripts and, with `prune: true`, removes videos deleted from YouTube |
 
-The connector keeps its sync state in the Chatbase source names (`YT·<videoId>·<hash>·<title>`), so it needs no database and a re-run with nothing new makes no writes. It only ever touches sources whose names start with `YT·`; your other sources are left alone. A small skip cache remembers videos with no captions, so they are not paid for again every day. It stays under Chatbase's API rate limit and retries when Chatbase is busy.
+The connector keeps its sync state in the Chatbase source names (`YT·<videoId>·<hash>·<title>`), so it needs no database and a re-run with nothing new makes no writes. It only ever touches sources whose names start with `YT·`; your other sources are left alone. To undo everything, stop the schedule and delete the sources whose names start with `YT·` in Chatbase. A small skip cache remembers videos with no captions, so they are not paid for again every day. It stays under Chatbase's API rate limit and retries when Chatbase is busy.
 
 ## Make the agent cite timestamps
 
@@ -200,22 +204,22 @@ Each video source starts with a heading ending in "(video)", and every section h
 | 1 new video with captions                               | ≈ $0.001                                     |
 | Backfill 300 videos × 20 min, 20% without captions (AI) | 300 × $0.001 + 60 × 20 × $0.012 ≈ **$14.70** |
 
-Before each Apify run, the connector works out the worst case (every video charged, plus the full `aiFallback.maxMinutesPerRun` if AI is on) and stops if that is over `budget.maxUsdPerRun` (default $5). The backfill above needs a higher budget and AI cap.
+Before a job spends anything on Apify, the connector works out that job's worst case for the whole sync (every video charged, plus the full `aiFallback.maxMinutesPerRun` if AI is on) and stops if that is over `budget.maxUsdPerRun` (default $5). The backfill above needs a higher budget and AI cap.
 
 Storage: an hour of speech is roughly 55–65 KB of text. Chatbase plans allow 1, 10, 20 or 40 MB of training content (Free, Hobby, Standard, Pro). Set `budget.storageLimitMb` and the run stops adding videos before it would go over.
 
 ## Troubleshooting
 
-Start with `doctor`: it checks each credential and channel and spends nothing. Every run ends with an exit code. The error is in the log and, for a `sync` that got as far as starting a job, in `report.json`.
+Start with `doctor`: it checks each credential and channel and spends nothing. Every run ends with an exit code. The error is in the log and, for a `sync` that got as far as starting a job, in `report.json`. With several jobs, the run exits with the highest of their codes, so check each job's entry in `report.json` (or the log) to see whether one also hit an unexpected error (1).
 
-| Exit code | Meaning                                                                      |
-| --------- | ---------------------------------------------------------------------------- |
-| 0         | Success                                                                      |
-| 1         | Unexpected error (for example an Apify run failed or timed out)              |
-| 2         | Config problem                                                               |
-| 3         | A budget, storage or delete cap stopped the run, or part of it               |
-| 4         | Partial failure: some videos failed, the rest are synced                     |
-| 5         | A credential is missing or rejected, or your Chatbase plan has no API access |
+| Exit code | Meaning                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| 0         | Success                                                                                                                                  |
+| 1         | Unexpected error (for example an Apify run failed or timed out)                                                                          |
+| 2         | Config problem                                                                                                                           |
+| 3         | A budget, storage or delete cap stopped the run, or part of it                                                                           |
+| 4         | Partial failure: some videos failed, the rest are synced                                                                                 |
+| 5         | A credential is missing or rejected, or your Chatbase plan has no API access. `doctor` exits 5 when any check fails; the ✖ line names it |
 
 | Message                                                                          | Exit | Fix                                                                                                                                                                                                                       |
 | -------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -231,12 +235,13 @@ Start with `doctor`: it checks each credential and channel and spends nothing. E
 | `worst-case spend $… is over budget.maxUsdPerRun`                                | 3    | Nothing was spent. Raise `budget.maxUsdPerRun`, or lower `aiFallback.maxMinutesPerRun`, `budget.maxNewVideosPerRun` or (full runs) `maxVideos`.                                                                           |
 | `… would be deleted, over budget.maxDeletesPerRun` / `removals … were held back` | 3    | Check the report. If the deletions are intended, re-run with `--allow-mass-delete` (Action input `allow-mass-delete: true`).                                                                                              |
 | `storage limit reached; remaining videos were not synced`                        | 3    | The agent is full. Remove sources, upgrade, or narrow `sources` and `filters`. The rest are added once there is room.                                                                                                     |
-| `a source listing failed and was skipped`                                        | 4    | Usually temporary. The other sources were synced; pruning was skipped for safety. The next run retries.                                                                                                                   |
-| Videos with `failed` in the report                                               | 4    | The detail column has the reason. Failed videos are retried on the next run.                                                                                                                                              |
+| `a source listing failed and was skipped`                                        | 4    | Usually temporary. The other sources were synced; a `--full` run also skips pruning for safety. The next run retries.                                                                                                     |
+| Videos with `failed` in the report                                               | 4    | The detail column has the reason. A new video that failed, fully or partly, is retried on the next run. A failed update is finished by the next `sync --full`.                                                            |
 | Warning `playlist listing is incomplete; set YOUTUBE_API_KEY`                    | 0    | Without a key, only the first 100 videos of a playlist are read. Set `YOUTUBE_API_KEY`, a free YouTube Data API v3 key ([Google docs: get an API key](https://developers.google.com/youtube/registering_an_application)). |
 | Warning `listing hit maxVideos; prune is skipped this run`                       | 0    | The channel has more videos than `maxVideos` (default 500). Raise it so full runs see everything.                                                                                                                         |
 | Videos `skipped` with `NO_CAPTIONS_AVAILABLE`                                    | 0    | The video has no captions. Turn on `aiFallback.enabled`. Skipped videos are re-checked after `recheckSkippedAfterDays` (30), or on the next run if you change the transcript or filter settings.                          |
 | Old videos never appear                                                          | 0    | The daily run only sees a channel's newest 15 uploads. Run `sync --full` once.                                                                                                                                            |
+| `…/manifest.json is unreadable`                                                  | 2    | Export mode only. Restore `manifest.json` (from git or a backup). Deleting it makes the next run rebuild and pay for every video.                                                                                         |
 | Docker: `EACCES` / permission denied under `/data`                               | 1    | Run `sudo chown 1000:1000 data` in the folder that holds `docker-compose.yml`.                                                                                                                                            |
 | GitHub: the schedule stopped running                                             | –    | Scheduled workflows run only from the default branch, and GitHub pauses them in public repositories after 60 days without activity. Re-enable it in the Actions tab.                                                      |
 
@@ -245,7 +250,7 @@ For more detail, run with `--log-level debug --pretty`.
 ## Security
 
 - Secrets come only from environment variables. Logs mask tokens.
-- No telemetry: data flows only between YouTube, Apify and your Chatbase workspace.
+- No telemetry: data goes only to YouTube, Apify and your Chatbase workspace, plus `HEALTHCHECK_URL` and `REPORT_WEBHOOK_URL` if you set them (Docker image).
 - Use it for your own channel or content you have rights to. Only public and unlisted videos are processed.
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.

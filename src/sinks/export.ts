@@ -3,9 +3,10 @@
 // names in the REST sink) and CHANGES.txt (what to upload or delete, for this run only).
 // The user uploads the files under Sources -> Files; re-runs only touch changed files.
 
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { OwnedSource } from '../types.js';
+import { ExitCode, UserError } from '../util/errors.js';
 import type { Sink, SourceMeta } from './types.js';
 
 interface ManifestEntry {
@@ -43,8 +44,14 @@ export class ExportSink implements Sink {
     await mkdir(this.dir, { recursive: true });
     try {
       this.manifest = JSON.parse(await readFile(this.manifestPath(), 'utf8')) as Manifest;
-    } catch {
-      this.manifest = { version: 1, entries: {} };
+    } catch (e) {
+      // Only a missing file means "start fresh"; resetting a corrupt one would re-pay for every video.
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw new UserError(
+          `${this.manifestPath()} is unreadable (${(e as Error).message}). Restore it, or delete it to rebuild every video (paid).`,
+          ExitCode.ConfigInvalid,
+        );
+      }
     }
     this.loaded = true;
   }
@@ -101,7 +108,10 @@ export class ExportSink implements Sink {
 
   async finish(): Promise<void> {
     await this.load();
-    await writeFile(this.manifestPath(), JSON.stringify(this.manifest, null, 2) + '\n', 'utf8');
+    // Write then rename, so a crash mid-write cannot truncate the manifest.
+    const tmp = `${this.manifestPath()}.tmp`;
+    await writeFile(tmp, JSON.stringify(this.manifest, null, 2) + '\n', 'utf8');
+    await rename(tmp, this.manifestPath());
     await writeFile(
       join(this.dir, 'CHANGES.txt'),
       [

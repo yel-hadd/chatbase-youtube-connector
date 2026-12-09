@@ -15,6 +15,9 @@ post_report() {
 }
 
 run_sync() {
+  # A full run can outlast the gap to the next scheduled sync; never run two at once per /data.
+  exec 9>/data/.sync.lock
+  flock -n 9 || { echo "previous sync still running, skipped"; return 0; }
   ping /start
   # Never post a previous run's report: remove it, so a crash leaves no report to send.
   rm -f /data/report.json

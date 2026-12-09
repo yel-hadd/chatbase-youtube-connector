@@ -2,7 +2,7 @@
 // Command-line entry point (`chatbase-youtube-sync`). Parses flags, builds the provider
 // and sink for each job, runs them one after another and turns the worst outcome into the
 // process exit code. All sync logic lives in sync.ts; this file only wires things up.
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import { writeFile, access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { loadConfig } from './config/load.js';
@@ -14,7 +14,7 @@ import type { Sink } from './sinks/types.js';
 import { syncJob } from './sync.js';
 import { SkipCache, skipFingerprint } from './state.js';
 import { REPORT_SCHEMA_VERSION, newJobReport, renderSummary, writeReports, type RunReport } from './report.js';
-import { configureLog, log, registerSecret } from './util/log.js';
+import { configureLog, log, redact, registerSecret } from './util/log.js';
 import { ExitCode, UserError } from './util/errors.js';
 import { resolveChannelId, fetchFeed } from './discover/youtube.js';
 import { VERSION } from './version.js';
@@ -52,7 +52,14 @@ async function main(): Promise<number> {
     .description('Keep a Chatbase AI agent trained on YouTube videos, with timestamped answers.')
     .version(VERSION)
     .option('-c, --config <path>', 'config file', 'chatbase-youtube.yaml')
-    .option('--log-level <level>', 'debug | info | warn | error (default: $LOG_LEVEL or info)')
+    .addOption(
+      new Option('--log-level <level>', 'log level (default: $LOG_LEVEL or info)').choices([
+        'debug',
+        'info',
+        'warn',
+        'error',
+      ]),
+    )
     .option('--pretty', 'human-readable logs instead of JSON lines', false)
     .hook('preAction', (cmd) => {
       const o = cmd.opts<{ logLevel?: 'debug' | 'info' | 'warn' | 'error'; pretty: boolean }>();
@@ -63,7 +70,11 @@ async function main(): Promise<number> {
     .command('sync')
     .description('add new videos (default), or with --full re-check every video and handle updates and deletions')
     .option('--job <name>', 'run only this job')
-    .option('--full', 'list every video through the transcript Actor instead of the RSS feed', false)
+    .option(
+      '--full',
+      'list every video through the transcript Actor (paid) instead of the free RSS feed and playlist pages',
+      false,
+    )
     .option('--dry-run', 'show what would happen; no transcription spend, no writes', false)
     .option('--allow-mass-delete', 'permit deletions above budget.maxDeletesPerRun', false)
     .option('--report <path>', 'where to write the JSON report', 'report.json')
@@ -99,7 +110,7 @@ async function main(): Promise<number> {
       }
       run.exitCode = exitCode;
       await writeReports(run, o.report);
-      process.stdout.write(renderSummary(run) + '\n');
+      process.stdout.write(redact(renderSummary(run)) + '\n');
     });
 
   program
@@ -113,7 +124,7 @@ async function main(): Promise<number> {
 
   program
     .command('doctor')
-    .description('check tokens, plan access, agents and YouTube sources without spending anything')
+    .description('check tokens, plan access, agents and YouTube channels without spending anything')
     .option('--job <name>', 'check only this job')
     .action(async (o: { job?: string }) => {
       const jobs = selectJobs(await loadConfig(program.opts<{ config: string }>().config), o.job);
@@ -140,13 +151,13 @@ async function main(): Promise<number> {
           if ('channel' in s) {
             await check(`${job.name}: channel ${s.channel}`, async () => {
               const id = await resolveChannelId(s.channel);
-              const feed = await fetchFeed('channel', id);
+              const feed = await fetchFeed(id);
               return `${id}, ${feed.length} recent videos in feed`;
             });
           }
         }
       }
-      for (const [label, ok, msg] of results) process.stdout.write(`${ok ? '✔' : '✖'} ${label}: ${msg}\n`);
+      for (const [label, ok, msg] of results) process.stdout.write(redact(`${ok ? '✔' : '✖'} ${label}: ${msg}`) + '\n');
       if (results.some(([, ok]) => !ok)) exitCode = ExitCode.AuthOrPlan;
     });
 

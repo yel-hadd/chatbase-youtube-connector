@@ -19,6 +19,11 @@ import { log } from './util/log.js';
 import { UserError, ExitCode } from './util/errors.js';
 import type { FetchFn } from './util/http.js';
 
+/**
+ * `urls` are watch URLs, or one uploads/playlist URL listed up to `opts.maxResults`. Return every
+ * video as a transcript or a failure (use `NO_CAPTIONS_AVAILABLE` for caption-less ones); see
+ * CONTRIBUTING.md "Adding a transcript provider".
+ */
 export interface TranscriptProvider {
   transcribe(urls: string[], opts: TranscribeOptions): Promise<TranscribeResult>;
 }
@@ -69,6 +74,8 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
     await skips.load();
     const owned = await deps.sink.list();
     const ownedIds = new Set(owned.map((o) => o.videoId));
+    // Part 1 is written last (see apply), so a video without it was interrupted and is redone.
+    const heldIds = new Set(owned.filter((o) => o.part === 1).map((o) => o.videoId));
     log.info('inventory loaded', { job: job.name, ownedSources: owned.length, ownedVideos: ownedIds.size });
 
     const excluded = await resolveExclusions(job, deps.fetchFn);
@@ -85,11 +92,12 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
 
     let transcripts: Transcript[] = [];
     let goneIds: string[] = [];
+    let fatal: UserError | undefined;
 
     if (!opts.full) {
       // Incremental: free discovery (RSS for channels, the playlist page for playlists),
       // transcribe only videos we neither hold nor recently found unusable.
-      const recent = await discoverRecent(job.sources, deps.fetchFn);
+      const recent = await discoverRecent(job.sources, deps.fetchFn, report.errors);
       const fresh: VideoRef[] = [];
       for (const v of recent) {
         if (excluded.has(v.id)) {
@@ -97,7 +105,7 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
             record(report, { videoId: v.id, title: v.title, action: 'excluded', detail: 'excluded in config' });
           continue;
         }
-        if (ownedIds.has(v.id)) {
+        if (heldIds.has(v.id)) {
           record(report, { videoId: v.id, title: v.title, action: 'unchanged', detail: 'already synced' });
           continue;
         }
@@ -116,6 +124,13 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
       // Playlist and single-video refs carry no title or duration yet; they pass the rules
       // above and are checked again once the transcript is in (see below).
       const batch = fresh.slice(0, job.budget.maxNewVideosPerRun);
+      for (const v of fresh.slice(batch.length))
+        record(report, {
+          videoId: v.id,
+          title: v.title,
+          action: 'skipped',
+          detail: 'over budget.maxNewVideosPerRun; next run',
+        });
       const est = estimateSpend(job, batch.length);
       report.spend.estimatedMaxUsd = est.maxUsd;
       const over = overSpend(job, est);
@@ -162,6 +177,8 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
       for (const l of listings) {
         if (l.status === 'rejected') {
           truncated = true;
+          // Auth/config errors are not transient: keep their exit code after the paid work is applied.
+          if (l.reason instanceof UserError && l.reason.exitCode !== ExitCode.Unexpected) fatal = l.reason;
           report.errors.push(`a source listing failed and was skipped: ${(l.reason as Error).message}`);
           continue;
         }
@@ -170,7 +187,7 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
         // A video can sit in several sources (a channel and one of its playlists): keep one.
         for (const t of res.transcripts) byId.set(t.id, t);
         for (const f of res.failures) if (!byId.has(f.id)) failureById.set(f.id, f);
-        if (!('video' in src) && res.transcripts.length + res.failures.length >= job.maxVideos) {
+        if (!('video' in src) && (res.listed ?? res.transcripts.length + res.failures.length) >= job.maxVideos) {
           truncated = true;
           log.warn('listing hit maxVideos; prune is skipped this run', { job: job.name, source: url });
         }
@@ -245,6 +262,7 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
     await skips.save();
     report.storage.textBytesAfter = await deps.sink.textBytesUsed().catch(() => undefined);
 
+    if (fatal) return done(report, fatal.exitCode);
     if (report.capHit) return done(report, ExitCode.BudgetExceeded);
     const failed = report.counts.failed > 0 || report.errors.length > 0;
     return done(report, failed ? ExitCode.PartialFailure : ExitCode.Ok);
@@ -268,7 +286,11 @@ function assertDeleteCap(job: Job, opts: SyncOptions, count: number): void {
 
 /** Bytes we may still add, or undefined when there is no configured limit. */
 function storageBudget(job: Job, usedBytes: number | undefined): number | undefined {
-  if (!job.budget.storageLimitMb || usedBytes === undefined) return undefined;
+  if (!job.budget.storageLimitMb) return undefined;
+  if (usedBytes === undefined) {
+    log.warn('could not read storage used; budget.storageLimitMb not enforced this run', { job: job.name });
+    return undefined;
+  }
   return job.budget.storageLimitMb * 1024 * 1024 - usedBytes;
 }
 
@@ -313,7 +335,7 @@ async function apply(ops: Op[], sink: Sink, report: JobReport, room: number | un
     try {
       await sink.remove(op.existing);
       if (room !== undefined) room += op.existing.size;
-      recordOnce(report, op.videoId, 'deleted', decodeName(op.existing.name)?.title, op.reason);
+      recordOnce(report, op.videoId, 'deleted', decodeName(op.existing.name)?.title ?? op.existing.name, op.reason);
     } catch (e) {
       if (e instanceof UserError) throw e;
       record(report, { videoId: op.videoId, action: 'failed', detail: (e as Error).message });
@@ -338,7 +360,8 @@ async function apply(ops: Op[], sink: Sink, report: JobReport, room: number | un
       continue;
     }
     try {
-      for (const op of writes) {
+      // Part 1 last: until it exists, incremental runs treat the video as not synced and redo it.
+      for (const op of [...writes].reverse()) {
         if (op.kind === 'create') await sink.create(op.videoId, op.name, op.content, metaOf(op));
         else await sink.update(op.existing, op.name, op.content, metaOf(op));
       }
@@ -359,7 +382,7 @@ async function apply(ops: Op[], sink: Sink, report: JobReport, room: number | un
         continue;
       }
       if (e instanceof UserError) throw e; // auth/plan problems stop the job
-      // Parts already written keep their new hash; the next run finishes the video.
+      // Parts already written keep their new hash; without p1 the next run transcribes the video again.
       record(report, { videoId, title, action: 'failed', detail: (e as Error).message });
     }
   }

@@ -4,4 +4,4 @@ This project follows the [Contributor Covenant, version 2.1](https://www.contrib
 
 In short: be respectful, assume good intent, and keep discussion about the work. Harassment of any kind is not tolerated.
 
-Report unacceptable behaviour privately to the maintainer through a [GitHub Security Advisory](https://github.com/yel-hadd/chatbase-youtube-connector/security/advisories/new) (marked "conduct") or by email to useapify@proton.me. Reports are handled confidentially.
+Report unacceptable behaviour privately to the maintainer by email to useapify@proton.me. Reports are handled confidentially.

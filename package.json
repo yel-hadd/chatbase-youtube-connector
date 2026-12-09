@@ -1,6 +1,6 @@
 {
   "name": "chatbase-youtube-sync",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Keep a Chatbase AI agent trained on a YouTube channel, with timestamped answers. Runs on GitHub Actions or any VPS.",
   "type": "module",
   "bin": {

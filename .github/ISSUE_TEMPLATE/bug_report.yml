@@ -22,5 +22,5 @@ body:
     id: version
     attributes:
       label: Version and how you run it
-      placeholder: '0.1.0, GitHub Action / Docker / npx'
+      placeholder: 'output of --version (or "version" in report.json, or the action ref); GitHub Action / Docker / npx'
     validations: { required: true }

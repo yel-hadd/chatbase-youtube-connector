@@ -39,7 +39,11 @@ export async function withRetry<T>(
       return await fn();
     } catch (e) {
       if (attempt >= opts.retries || !retryable(e)) throw e;
-      const retryAfter = e instanceof HttpError && e.retryAfterSec !== undefined ? e.retryAfterSec * 1000 : undefined;
+      // Capped, so a server asking for an hour cannot stall a scheduled run past its timeout.
+      const retryAfter =
+        e instanceof HttpError && e.retryAfterSec !== undefined
+          ? Math.min(opts.maxDelayMs, e.retryAfterSec * 1000)
+          : undefined;
       const backoff = Math.min(opts.maxDelayMs, opts.baseDelayMs * 2 ** attempt);
       const delay = retryAfter ?? Math.round(backoff / 2 + Math.random() * (backoff / 2));
       log.warn('retrying', { label, attempt: attempt + 1, delayMs: delay, reason: (e as Error).message });
@@ -71,9 +75,7 @@ export async function readJson<T>(res: Response, context: string): Promise<T> {
 }
 
 /**
- * Sliding-window rate limiter: at most `max` calls in any `windowMs`. Chatbase allows
- * 100 requests per 10 s per key; the REST sink uses 80 to leave headroom for other
- * clients sharing the key.
+ * Sliding-window rate limiter: at most `max` calls in any `windowMs`.
  */
 export class RateLimiter {
   private stamps: number[] = [];

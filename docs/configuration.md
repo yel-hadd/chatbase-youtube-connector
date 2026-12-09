@@ -1,6 +1,6 @@
 # Configuration reference
 
-The connector reads `chatbase-youtube.yaml` from the current folder (use `-c <path>` for another file). Run `chatbase-youtube-sync validate` (or `node dist/cli.js validate`) to check a config and print it with every default filled in.
+The connector reads `chatbase-youtube.yaml` from the current folder (use `-c <path>` for another file). Run `node dist/cli.js validate` (or `npx github:yel-hadd/chatbase-youtube-connector#v1 validate`) to check a config and print it with every default filled in.
 
 ## A complete example
 
@@ -62,17 +62,18 @@ jobs: # one job = one Chatbase agent (or one export folder)
 
 ## How the file is read
 
-- **Environment variables.** `${VAR}` is replaced with the value of the environment variable `VAR` (uppercase letters, digits and `_`). An unset or empty variable stops the run with an error, rather than becoming an empty string. Only values are replaced, so a commented-out line never needs its variable.
+- **Environment variables.** `${VAR}` is replaced with the value of the environment variable `VAR` (uppercase letters, digits and `_`). The result is always text, so `${VAR}` works only for text keys such as `agentId`, not numbers such as `maxUsdPerRun`; a name with lowercase letters is not replaced and stays as literal text. An unset or empty variable stops the run with an error, rather than becoming an empty string. Only values are replaced, so a commented-out line never needs its variable.
+- **Relative paths.** `exportDir` and `stateDir` are resolved from the folder you run the command in, not the config file's folder (`/data` in Docker).
 - **Strict keys.** Unknown keys are rejected, so a typo fails straight away instead of being ignored.
-- **Defaults and jobs.** A job inherits every key from `defaults`. The nested objects `budget`, `filters`, `aiFallback` and `pricing` merge one level deep, so a job can change one field and keep the rest. `exclude` lists are added together: the default exclusions plus the job's own.
+- **Defaults and jobs.** A job inherits every key from `defaults`. The nested objects `budget`, `filters`, `aiFallback` and `pricing` merge one level deep, so a job can change one field and keep the rest. `exclude` lists are added together: the default exclusions plus the job's own. Every other list, such as `languages`, `filters.titleInclude` and `filters.titleExclude`, is replaced by the job's list.
 
 ## Jobs
 
-| Key       | Default | Effect                                                                                                                   |
-| --------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `name`    | —       | Required. Lowercase letters, digits and dashes, up to 63 characters, unique. Used for `--job`, file names and the report |
-| `agentId` | none    | Required when `sink` is `rest`: the ID in your agent's URL in the Chatbase dashboard                                     |
-| `sources` | —       | Required. What to sync (below)                                                                                           |
+| Key       | Default | Effect                                                                                                                                             |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | —       | Required. Lowercase letters, digits and dashes, not starting with a dash, up to 63 characters, unique. Used for `--job`, file names and the report |
+| `agentId` | none    | Required when `sink` is `rest`: the ID in your agent's URL in the Chatbase dashboard                                                               |
+| `sources` | —       | Required. What to sync (below)                                                                                                                     |
 
 ## Choosing videos
 
@@ -103,13 +104,13 @@ exclude:
 
 ### Rules: `filters`, `includeShorts`, `minDurationSec`
 
-| Key                      | Default | Effect                                                                       |
-| ------------------------ | ------- | ---------------------------------------------------------------------------- |
-| `filters.titleInclude`   | `[]`    | Only titles matching one of these regexes (`(?i)` prefix = case-insensitive) |
-| `filters.titleExclude`   | `[]`    | Drop titles matching any of these                                            |
-| `filters.publishedAfter` | none    | `YYYY-MM-DD`; older videos are skipped                                       |
-| `includeShorts`          | `false` | YouTube Shorts (and titles tagged `#shorts`) are skipped unless `true`       |
-| `minDurationSec`         | `60`    | Skip videos shorter than this                                                |
+| Key                      | Default | Effect                                                                                                                                                                                                   |
+| ------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filters.titleInclude`   | `[]`    | Only titles matching one of these regexes (`(?i)` prefix = case-insensitive)                                                                                                                             |
+| `filters.titleExclude`   | `[]`    | Drop titles matching any of these                                                                                                                                                                        |
+| `filters.publishedAfter` | none    | `YYYY-MM-DD`; older videos are skipped                                                                                                                                                                   |
+| `includeShorts`          | `false` | Skip Shorts unless `true`. A Short is spotted by its `/shorts/` link in the channel RSS feed or a `#shorts` title; on `--full` runs and for playlists only the title tag and `minDurationSec` catch them |
+| `minDurationSec`         | `60`    | Skip videos shorter than this                                                                                                                                                                            |
 
 Rules apply to new videos only. A video already in the agent is never deleted because of a rule, only through `exclude` + `prune` or because it was removed from YouTube.
 
@@ -136,7 +137,7 @@ A channel's RSS feed carries titles, dates and the Shorts flag, so those rules a
 | `sink`           | `rest`  | `rest` writes to Chatbase through the API (Standard plan or higher). `export` writes files for manual upload |
 | `exportDir`      | `out`   | Where `sink: export` writes, one folder per job (`out/<job name>/`)                                          |
 
-Changing `segmentSeconds` changes every formatted transcript, so the next run updates every source once.
+Changing `segmentSeconds` changes every formatted transcript, so the next `sync --full` run updates every source once.
 
 ## Full runs and removal
 
@@ -158,14 +159,14 @@ The skip cache is an optimisation. Losing it only means skipped videos are check
 
 ## Safety: `budget` and `pricing`
 
-| Key                         | Default | Effect                                                                                                                                                                                    |
-| --------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `budget.maxUsdPerRun`       | `5`     | Stop before spending if the worst case is higher (exit code 3). The worst case is every transcript charged plus the full `aiFallback.maxMinutesPerRun` when AI fallback is on             |
-| `budget.maxNewVideosPerRun` | `200`   | New videos per normal (not `--full`) run; the rest wait for the next run                                                                                                                  |
-| `budget.maxDeletesPerRun`   | `10`    | Removals above this are held back unless `--allow-mass-delete`. Exclusions are checked before any spend; deletions from YouTube after the listing, when the rest of the run still applies |
-| `budget.storageLimitMb`     | none    | Your Chatbase plan's training limit. The run adds videos until the next would go over, then stops (exit 3)                                                                                |
-| `pricing.transcriptUsd`     | `0.001` | Price per transcript, used only for the estimate                                                                                                                                          |
-| `pricing.aiMinuteUsd`       | `0.012` | Price per AI minute, used only for the estimate                                                                                                                                           |
+| Key                         | Default | Effect                                                                                                                                                                                                                                                     |
+| --------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `budget.maxUsdPerRun`       | `5`     | Stop before spending if the worst case is higher (exit code 3). The worst case is every transcript charged plus the full `aiFallback.maxMinutesPerRun` when AI fallback is on. On `--full` runs each channel or playlist counts as `maxVideos` transcripts |
+| `budget.maxNewVideosPerRun` | `200`   | New videos per normal (not `--full`) run; the rest wait for the next run                                                                                                                                                                                   |
+| `budget.maxDeletesPerRun`   | `10`    | Removals above this are held back unless `--allow-mass-delete`. Exclusions are checked before any spend; deletions from YouTube after the listing, when the rest of the run still applies                                                                  |
+| `budget.storageLimitMb`     | none    | Your Chatbase plan's training limit. The run adds videos until the next would go over, then stops (exit 3)                                                                                                                                                 |
+| `pricing.transcriptUsd`     | `0.001` | Price per transcript, used only for the estimate                                                                                                                                                                                                           |
+| `pricing.aiMinuteUsd`       | `0.012` | Price per AI minute, used only for the estimate                                                                                                                                                                                                            |
 
 ## Environment variables
 

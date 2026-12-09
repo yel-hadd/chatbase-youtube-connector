@@ -13,6 +13,10 @@ on:
     inputs:
       full: { type: boolean, default: false, description: Full re-check }
       dry-run: { type: boolean, default: false, description: Plan only }
+      allow-mass-delete:
+        type: boolean
+        default: false
+        description: Permit deletions above budget.maxDeletesPerRun
 
 concurrency:
   group: chatbase-youtube-sync
@@ -26,11 +30,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Remembers videos that had no captions or were too short, so they are not
       # paid for again every day. Restored here, saved below even when the sync
       # exits non-zero (exit 3/4 still carry useful skips).
-      - uses: actions/cache/restore@v4
+      # path must equal stateDir in chatbase-youtube.yaml (default .chatbase-youtube).
+      - uses: actions/cache/restore@v6
         with:
           path: .chatbase-youtube
           key: chatbase-youtube-state-${{ github.run_id }}
@@ -40,16 +45,17 @@ jobs:
           config: chatbase-youtube.yaml
           full: ${{ github.event.schedule == '43 4 * * 0' || inputs.full == true }}
           dry-run: ${{ inputs.dry-run == true }}
+          allow-mass-delete: ${{ inputs.allow-mass-delete == true }}
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           CHATBASE_API_KEY: ${{ secrets.CHATBASE_API_KEY }}
           CHATBASE_AGENT_ID: ${{ vars.CHATBASE_AGENT_ID }}
-      - uses: actions/cache/save@v4
+      - uses: actions/cache/save@v6
         if: always()
         with:
           path: .chatbase-youtube
           key: chatbase-youtube-state-${{ github.run_id }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sync-report

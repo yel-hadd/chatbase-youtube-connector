@@ -5,12 +5,16 @@
 # Committing (rather than caching) keeps the state (out/<job>/manifest.json and
 # the skip cache) safe between weekly runs.
 # Copy to .github/workflows/ next to chatbase-youtube.yaml. Needs: secret APIFY_TOKEN.
-# The config's jobs need `sink: export` and no agentId line.
+# The config's jobs need `sink: export` and no agentId line. Run it once with Full re-check
+# ticked to export every existing video; later runs add new ones. If the config changes
+# exportDir or stateDir, change `out` / `.chatbase-youtube` in the commit step to match.
 name: Export YouTube transcripts for Chatbase
 on:
   schedule:
     - cron: '17 6 * * 1'
   workflow_dispatch:
+    inputs:
+      full: { type: boolean, default: false, description: Full re-check }
 
 permissions:
   contents: write
@@ -24,10 +28,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: yel-hadd/chatbase-youtube-connector@v1
         with:
           config: chatbase-youtube.yaml # with `sink: export`
+          full: ${{ inputs.full == true }}
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
       - name: Commit new and changed transcripts

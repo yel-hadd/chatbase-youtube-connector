@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ChatbaseRestSink } from '../src/sinks/rest.js';
 import { StorageLimitError } from '../src/sinks/types.js';
-import { UserError } from '../src/util/errors.js';
-import { RateLimiter } from '../src/util/http.js';
+import { HttpError, UserError } from '../src/util/errors.js';
+import { RateLimiter, withRetry } from '../src/util/http.js';
 
 type Handler = (url: string, init: RequestInit) => Response | Promise<Response>;
 
@@ -164,6 +164,23 @@ describe('ChatbaseRestSink', () => {
     ]);
     await new ChatbaseRestSink('key-12345678', 'a', fetchFn).list();
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe('withRetry', () => {
+  it('caps a long Retry-After at maxDelayMs', async () => {
+    const waits: number[] = [];
+    let n = 0;
+    const out = await withRetry(
+      't',
+      async () => {
+        if (n++ === 0) throw new HttpError(429, undefined, 'slow down', 3600);
+        return 'ok';
+      },
+      { retries: 1, baseDelayMs: 10, maxDelayMs: 1000, sleep: async (ms) => void waits.push(ms) },
+    );
+    expect(out).toBe('ok');
+    expect(waits).toEqual([1000]);
   });
 });
 

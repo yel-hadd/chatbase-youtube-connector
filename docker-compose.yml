@@ -5,10 +5,9 @@ services:
   chatbase-youtube-sync:
     image: ghcr.io/yel-hadd/chatbase-youtube-connector:latest
     restart: unless-stopped
-    env_file: .env # APIFY_TOKEN, CHATBASE_API_KEY, CHATBASE_AGENT_ID; optional HEALTHCHECK_URL, REPORT_WEBHOOK_URL
-    environment:
-      SCHEDULE: '17 6 * * *' # daily: new videos (cron syntax, UTC)
-      FULL_SCHEDULE: '43 4 * * 0' # weekly: full re-check
+    # .env: APIFY_TOKEN, CHATBASE_API_KEY, CHATBASE_AGENT_ID; optional HEALTHCHECK_URL, REPORT_WEBHOOK_URL,
+    # SCHEDULE (cron, UTC; default '17 6 * * *', new videos) and FULL_SCHEDULE (default '43 4 * * 0', full re-check)
+    env_file: .env
     volumes:
       - ./chatbase-youtube.yaml:/config/chatbase-youtube.yaml:ro
       - ./data:/data # report.json, the skip cache and export-mode files

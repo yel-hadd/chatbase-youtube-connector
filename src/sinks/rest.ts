@@ -77,7 +77,7 @@ export class ChatbaseRestSink implements Sink {
     );
   }
 
-  /** Map plan and auth errors to clear, non-retryable user errors. */
+  /** Map Chatbase errors: plan/auth/agent problems to UserError; SOURCE_SIZE_LIMIT_EXCEEDED to StorageLimitError (sync stops adding, keeps what is done). */
   private translate(e: unknown): unknown {
     if (!(e instanceof HttpError)) return e;
     if (e.code === 'SUBSCRIPTION_API_RESTRICTED_PLAN') {

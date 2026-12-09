@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { FORMAT_VERSION } from '../format/markdown.js';
 
 // The connector keeps no database: the name of each Chatbase source carries the
-// state we need. Format (Chatbase caps names at 100 characters):
+// state we need. Format (Chatbase caps names at 100 UTF-16 code units):
 //
 //   YT·<videoId>·<hash8>·<title>          single-part video
 //   YT·<videoId>·<hash8>·p2·<title>       second part of a very long video

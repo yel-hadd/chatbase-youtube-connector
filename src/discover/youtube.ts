@@ -55,7 +55,7 @@ function textOf(v: unknown): string {
   return typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '';
 }
 
-/** Parse a YouTube Atom feed (channel or playlist). It lists the newest 15 videos. */
+/** Parse a channel's Atom feed (newest 15 videos). */
 export function parseFeed(xml: string): VideoRef[] {
   const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@_', parseTagValue: false });
   const doc = parser.parse(xml) as { feed?: { entry?: FeedEntry | FeedEntry[] } };
@@ -72,13 +72,9 @@ export function parseFeed(xml: string): VideoRef[] {
   });
 }
 
-export async function fetchFeed(
-  kind: 'channel' | 'playlist',
-  id: string,
-  fetchFn: FetchFn = fetch,
-): Promise<VideoRef[]> {
-  const param = kind === 'channel' ? 'channel_id' : 'playlist_id';
-  const url = `https://www.youtube.com/feeds/videos.xml?${param}=${encodeURIComponent(id)}`;
+/** A channel's RSS feed: its newest 15 uploads, free and without an API key. */
+export async function fetchFeed(id: string, fetchFn: FetchFn = fetch): Promise<VideoRef[]> {
+  const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}`;
   const xml = await withRetry(`feed ${id}`, async () => {
     const res = await fetchFn(url, { headers: { 'user-agent': UA } });
     if (!res.ok) throw new HttpError(res.status, undefined, `YouTube feed ${id}: HTTP ${res.status}`);
@@ -176,20 +172,34 @@ export function parsePlaylistPage(html: string, playlistId: string): PlaylistLis
   return { ids, total, complete: total === undefined ? ids.length < 100 : ids.length >= total };
 }
 
-/** Incremental discovery: the newest videos of every source, via free RSS feeds. */
-export async function discoverRecent(sources: Source[], fetchFn: FetchFn = fetch): Promise<VideoRef[]> {
+/**
+ * Incremental discovery: each channel's newest videos via free RSS, each playlist's listing
+ * (see listPlaylist), video sources as-is. A source that fails to list is skipped with a
+ * message pushed to `errors`.
+ */
+export async function discoverRecent(
+  sources: Source[],
+  fetchFn: FetchFn = fetch,
+  errors: string[] = [],
+): Promise<VideoRef[]> {
   const out = new Map<string, VideoRef>();
   for (const src of sources) {
     let refs: VideoRef[];
-    if ('channel' in src) refs = await fetchFeed('channel', await resolveChannelId(src.channel, fetchFn), fetchFn);
-    else if ('playlist' in src) {
-      const listing = await listPlaylist(playlistIdOf(src.playlist), fetchFn);
-      if (!listing.complete) warnTruncated(src.playlist, listing);
-      refs = listing.ids.map((id) => ({ id }));
-    } else {
-      const id = parseVideoId(src.video);
-      if (!id) throw new UserError(`not a YouTube video: ${src.video}`, ExitCode.ConfigInvalid);
-      refs = [{ id }];
+    try {
+      if ('channel' in src) refs = await fetchFeed(await resolveChannelId(src.channel, fetchFn), fetchFn);
+      else if ('playlist' in src) {
+        const listing = await listPlaylist(playlistIdOf(src.playlist), fetchFn);
+        if (!listing.complete) warnTruncated(src.playlist, listing);
+        refs = listing.ids.map((id) => ({ id }));
+      } else {
+        const id = parseVideoId(src.video);
+        if (!id) throw new UserError(`not a YouTube video: ${src.video}`, ExitCode.ConfigInvalid);
+        refs = [{ id }];
+      }
+    } catch (e) {
+      if (e instanceof UserError) throw e; // config problems stay fatal
+      errors.push(`a source listing failed and was skipped: ${(e as Error).message}`);
+      continue;
     }
     for (const r of refs) if (!out.has(r.id)) out.set(r.id, r);
   }

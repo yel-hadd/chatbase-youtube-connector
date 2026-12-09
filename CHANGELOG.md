@@ -4,6 +4,48 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- `report.json`, the GitHub step summary and `doctor` output now mask registered secrets and token patterns, as logs already did.
+- Video IDs returned by the Actor are validated, so a malformed ID can't write files outside `exportDir`.
+
+### Fixed
+
+- `sync --full` now exits 5 when Apify rejects the token, or 2 when a source can't be resolved, instead of 4. Videos from the other sources are still synced.
+- Videos held back by `budget.maxNewVideosPerRun` are listed in the report as `skipped`, so a backlog is visible.
+- A long `Retry-After` from an API is capped at the retry backoff limit (30 s), so a run cannot stall for an hour.
+- `--log-level` rejects unknown values instead of silently logging everything.
+- Starting an Apify run is no longer retried on 5xx or network errors, so a lost response can't start and bill a second run.
+- A long multi-part video whose upload was interrupted is now finished by the next daily run, not only by `sync --full`.
+- In a full listing, items without a usable ID now count toward `maxVideos`, so a truncated listing is never mistaken for complete and pruned.
+- In daily runs, one channel feed failing (for example a 404) no longer aborts the job: that source is skipped and the run exits 4.
+- In export mode, deleted videos show their title in the report instead of only the ID.
+- Export mode no longer resets a corrupt `manifest.json` and pays to re-transcribe every video; it stops with exit 2. The manifest is now written atomically.
+- `validate` now rejects malformed `video:` sources that `sync` would reject later.
+- The Docker Compose file no longer overrides `SCHEDULE` / `FULL_SCHEDULE` set in `.env`.
+- The Docker image no longer starts a scheduled sync while the previous one is still running; it logs "previous sync still running, skipped".
+- The example config no longer turns on paid AI fallback by default, matching the docs and `init`.
+- Moving the major tag no longer starts a second release that rebuilds and pushes the `:latest` image.
+- README and docs/configuration.md corrections: credentials and channel setup before `doctor`, loading every existing video in export mode, updating the Docker image, removing everything the connector added, failed-video retries, the playlist limit, budget timing, exit codes, `${VAR}` for text keys only, list merging, relative paths, Shorts detection and the `--full` budget count.
+
+### Changed
+
+- Node.js 22 or newer is required; Node.js 20 is end of life.
+- The GitHub Action uses `actions/setup-node` v7, pinned to a commit SHA, so users no longer see the "Node.js 20 is deprecated" warning.
+- Apify runs are started with a `timeout` equal to the CLI's wait deadline (1 hour), so a run the CLI gives up on stops billing.
+- Dataset read errors now include the Apify run ID.
+- The `npx` quick start is pinned to the `v1` release instead of the latest commit on `main`.
+- Clearer `--full` and `doctor` help text; the job-name error says a name cannot start with a dash.
+- The example workflows use actions/checkout@v7, actions/cache@v6 and actions/upload-artifact@v7; the release workflow pins its actions to commit SHAs and moves to the latest docker action majors.
+- Releases are automated: a `vX.Y.Z` tag is checked against `package.json` and this changelog, then the image, the GitHub Release (notes from this file) and the `v1` tag follow.
+- Security reports can also be sent by email, and only the latest release gets security fixes; conduct reports go by email only.
+
+### Added
+
+- A warning when `budget.storageLimitMb` is set but the storage used can't be read, so the limit isn't enforced that run.
+- The export example workflow has a **Full re-check** option to export the whole back catalogue.
+- The daily example workflow has an `allow-mass-delete` option for manual runs.
+
 ## [0.1.1] - 2026-10-05
 
 ### Fixed

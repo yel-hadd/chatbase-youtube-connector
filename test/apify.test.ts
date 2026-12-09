@@ -26,7 +26,7 @@ function scripted(responses: ((url: string, init: RequestInit) => Response)[]) {
 }
 
 describe('ApifyTranscriptProvider', () => {
-  it('starts a run with the mapped input, polls, and pages the dataset', async () => {
+  it('starts a run with the mapped input, polls, and reads the dataset', async () => {
     const { fetchFn, calls } = scripted([
       () => json({ data: { id: 'run1', status: 'RUNNING', defaultDatasetId: 'ds1' } }),
       () => json({ data: { id: 'run1', status: 'SUCCEEDED', defaultDatasetId: 'ds1', usageTotalUsd: 0.002 } }),
@@ -43,7 +43,7 @@ describe('ApifyTranscriptProvider', () => {
     const res = await p.transcribe(['https://www.youtube.com/watch?v=tM3wpoieYTc'], opts);
 
     expect(calls[0]!.url).toBe(
-      'https://api.apify.com/v2/acts/codepoetry~youtube-transcript-ai-scraper/runs?build=2.8.3',
+      'https://api.apify.com/v2/acts/codepoetry~youtube-transcript-ai-scraper/runs?timeout=3600&build=2.8.3',
     );
     expect((calls[0]!.init.headers as Record<string, string>).authorization).toBe('Bearer apify_api_TESTTOKEN123');
     expect(JSON.parse(calls[0]!.init.body as string)).toMatchObject({
@@ -60,6 +60,27 @@ describe('ApifyTranscriptProvider', () => {
       { id: 'zzzzzzzzzzz', code: 'NO_CAPTIONS_AVAILABLE', message: 'no transcript returned' },
     ]);
     expect(res.usageUsd).toBe(0.002);
+  });
+
+  it('pages the dataset past 100 items', async () => {
+    const { fetchFn, calls } = scripted([
+      () => json({ data: { id: 'run1', status: 'RUNNING', defaultDatasetId: 'ds1' } }),
+      () => json({ data: { id: 'run1', status: 'SUCCEEDED', defaultDatasetId: 'ds1' } }),
+      () => json(Array(100).fill(items[0])),
+      () => json([items[1]]),
+    ]);
+    const p = new ApifyTranscriptProvider('apify_api_TESTTOKEN123', 'a/b', undefined, fetchFn, 0);
+    const res = await p.transcribe(['https://youtu.be/tM3wpoieYTc'], opts);
+    expect(calls[3]!.url).toContain('offset=100&limit=100');
+    expect(res.transcripts).toHaveLength(101);
+    expect(res.listed).toBe(101);
+  });
+
+  it('does not retry a failed run start, which could start a second paid run', async () => {
+    const { fetchFn, calls } = scripted([() => json({}, 502)]);
+    const p = new ApifyTranscriptProvider('apify_api_TESTTOKEN123', 'a/b', undefined, fetchFn, 0);
+    await expect(p.transcribe(['https://youtu.be/tM3wpoieYTc'], opts)).rejects.toThrow();
+    expect(calls).toHaveLength(1);
   });
 
   it('fails clearly when the run does not succeed', async () => {
@@ -88,5 +109,6 @@ describe('ApifyTranscriptProvider', () => {
     const t = mapItem(items[0]!);
     expect(t && 'publishedAt' in t ? t.publishedAt : undefined).toBe('2026-07-15');
     expect(mapItem({})).toBeUndefined();
+    expect(mapItem({ metadata: { id: '../x' }, transcript_json: [] })).toBeUndefined();
   });
 });

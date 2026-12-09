@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseFeed, playlistIdOf, resolveChannelId } from '../src/discover/youtube.js';
 import { parseConfig, interpolateEnv } from '../src/config/load.js';
 import { excludeReason } from '../src/plan/filters.js';
-import { UserError } from '../src/util/errors.js';
+import { ExitCode } from '../src/util/errors.js';
 
 const feed = readFileSync(new URL('./fixtures/chatbase-feed.xml', import.meta.url), 'utf8');
 
@@ -54,7 +54,18 @@ describe('config', () => {
     expect(job!.agentId).toBe('a');
   });
   it('fails loudly on a missing env var', () => {
-    expect(() => interpolateEnv('${NOPE}', {})).toThrow(UserError);
+    for (const env of [{}, { NOPE: '' }]) {
+      expect(() => interpolateEnv('${NOPE}', env)).toThrow(
+        expect.objectContaining({ exitCode: ExitCode.ConfigInvalid }),
+      );
+    }
+  });
+  it('rejects a malformed video source', () => {
+    expect(() =>
+      parseConfig(base.replace('      - channel: "@chatbase_"', '      - video: "https://youtu.be/typo"'), {
+        AGENT: 'a',
+      }),
+    ).toThrow(/not a YouTube video/);
   });
   it('requires agentId for the rest sink', () => {
     expect(() => parseConfig(base.replace('    agentId: ${AGENT}\n', ''), {})).toThrow(/agentId is required/);

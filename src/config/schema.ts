@@ -3,6 +3,7 @@
 // .strict() so a typo is an error, not a silently ignored key.
 import { z } from 'zod';
 import { classifyRef } from '../discover/youtube.js';
+import { parseVideoId } from '../types.js';
 
 const regexString = z.string().refine((s) => {
   try {
@@ -23,7 +24,7 @@ const refString = z.string().refine((s) => classifyRef(s) !== undefined, 'not a 
 const sourceSchema = z.union([
   z.object({ channel: z.string().min(2) }).strict(),
   z.object({ playlist: z.string().min(2) }).strict(),
-  z.object({ video: z.string().min(2) }).strict(),
+  z.object({ video: z.string().refine((s) => parseVideoId(s) !== undefined, 'not a YouTube video URL/ID') }).strict(),
 ]);
 
 const aiFallbackSchema = z
@@ -95,7 +96,9 @@ export type Defaults = z.infer<typeof defaultsSchema>;
 const jobSchema = defaultsSchema
   .partial()
   .extend({
-    name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, 'lowercase letters, digits and dashes'),
+    name: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,62}$/, 'lowercase letters, digits and dashes, not starting with a dash'),
     agentId: z.string().optional(),
     sources: z.array(sourceSchema).min(1),
     aiFallback: z

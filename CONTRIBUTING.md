@@ -9,11 +9,11 @@ Thanks for helping. Bug reports, fixes and focused features are all welcome.
 
 ## Development
 
-Requires Node.js 20 or newer (`.nvmrc` pins 22).
+Requires Node.js 22 or newer (`.nvmrc` pins 22).
 
 ```bash
 npm ci             # installs dependencies and builds dist/ (the `prepare` script runs `npm run build`)
-npm run check      # typecheck, eslint, prettier check, tests with coverage thresholds — the same gates as CI
+npm run check      # typecheck, eslint, prettier check, tests with coverage thresholds
 npm run build      # rebuild dist/ after a change
 npm run dev -- --help   # run the CLI from source with tsx, no build needed
 npm run format     # fix formatting
@@ -54,7 +54,7 @@ action.yml           The GitHub Action (builds from source at the pinned ref, th
 
 Two design points worth knowing before you change anything:
 
-- **State lives in source names.** Each Chatbase source is named `YT·<videoId>·<hash8>·[pN·]<title>` (`src/plan/naming.ts`). The hash covers the formatted content and `FORMAT_VERSION`, so the connector needs no database. If you change the output layout in `src/format/markdown.ts`, bump `FORMAT_VERSION` so every source is rewritten once.
+- **State lives in source names.** Each Chatbase source is named `YT·<videoId>·<hash8>·[pN·]<title>` (`src/plan/naming.ts`). The hash covers the formatted content and `FORMAT_VERSION`, so the connector needs no database. If you change the output layout in `src/format/markdown.ts`, bump `FORMAT_VERSION` so the next `--full` run rewrites every source once.
 - **Safety checks run before spend.** In `src/sync.ts` the exclusion delete cap and the budget estimate run before the first Apify call; a cap reached later only holds back deletions. Pruning is skipped whenever a listing may be incomplete. Keep that order.
 
 ## Tests
@@ -78,17 +78,28 @@ If you change how an API is called, add or update a fixture-backed test. Coverag
 
 1. Implement `TranscriptProvider` (`transcribe(urls, opts)`, declared in `src/sync.ts`) and return `TranscribeResult` from `src/providers/apify.ts`: transcripts plus failures with a code. Use `NO_CAPTIONS_AVAILABLE` for videos without captions, so they go to the skip cache and AI fallback.
 2. `transcribe` must also accept a channel's uploads playlist or a playlist URL with `opts.maxResults`, because `--full` lists videos through the provider.
-3. Wire it in `makeProvider` in `src/cli.ts`, and keep `budget.ts` estimates honest for its pricing.
+3. Wire it in `makeProvider` in `src/cli.ts` (widen its return type), give it a `check()` that spends nothing for `doctor`, and keep `budget.ts` estimates honest for its pricing.
 
 ## Pull requests
 
+- Work on a branch and open a pull request against `main`; `main` only changes through merged PRs.
+- Title the PR (it becomes the squash-merge commit) in [Conventional Commits](https://www.conventionalcommits.org/) form: `fix: …`, `feat: …`, `docs: …`, `chore: …`, `test: …`. Add `!` for a breaking change (`feat!: …`).
 - Add or update tests for behaviour changes.
 - Update `README.md` / `docs/configuration.md` when you change user-facing behaviour.
 - Add a line under **Unreleased** in `CHANGELOG.md`.
-- CI must be green: `npm run check` runs the same gates, plus CI builds the Docker image.
+- CI must be green: on Node 22 and 24 it runs `npm run check`, `npm run build` and the `validate` command above, and it also builds the Docker image.
 
 ## Releases
 
-Maintainers tag `vX.Y.Z` and move the major tag (`v1`). The release workflow publishes the Docker image to GHCR.
+Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a breaking change (a removed option, a new exit code meaning, a dropped Node version) bumps the minor version; anything else bumps the patch.
+
+1. On a branch, move the **Unreleased** entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and leave **Unreleased** empty.
+2. `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and `package-lock.json`; the CLI reads its version from there).
+3. `npm run check`, then open a PR titled `chore: release vX.Y.Z` and merge it when CI is green.
+4. Tag the merge commit on `main` and push the tag: `git tag -a vX.Y.Z -m vX.Y.Z && git push origin vX.Y.Z`.
+
+The tag starts `.github/workflows/release.yml`. It fails early if the tag does not match `package.json` or has no CHANGELOG section, then publishes the Docker image to GHCR (`X.Y.Z`, `X` and `latest`), creates the GitHub Release with that CHANGELOG section as its notes, and moves `v1` (the tag the Action examples pin, 0.x included) to the release. A pre-release tag such as `v1.0.0-rc.1` gets only its own image tag, a GitHub pre-release, and leaves `v1` and `latest` alone.
+
+`examples/workflows` is not scanned by Dependabot: bump its actions when a github-actions PR lands. Third-party actions in `release.yml` and `action.yml` are pinned to commit SHAs with a `# vX.Y.Z` comment; resolve a new SHA with `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, never by hand.
 
 By contributing you agree that your contributions are licensed under the MIT License.

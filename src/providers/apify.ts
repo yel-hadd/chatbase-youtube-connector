@@ -2,7 +2,7 @@
 // Talks to the Apify REST API directly, so there is no SDK in the supply chain.
 
 import { HttpError, UserError, ExitCode } from '../util/errors.js';
-import { readJson, withRetry, sleep, type FetchFn } from '../util/http.js';
+import { isRateLimited, readJson, withRetry, sleep, type FetchFn } from '../util/http.js';
 import { log } from '../util/log.js';
 import { parseVideoId, type Transcript, type TranscriptFailure } from '../types.js';
 
@@ -21,6 +21,8 @@ export interface TranscribeResult {
   failures: TranscriptFailure[];
   runId?: string;
   usageUsd?: number;
+  /** Raw dataset items read, including ones without a usable id: the truncation check counts these. */
+  listed?: number;
 }
 
 interface ActorItem {
@@ -52,7 +54,7 @@ interface RunData {
 }
 
 export function mapItem(it: ActorItem): Transcript | TranscriptFailure | undefined {
-  const id = it.metadata?.id ?? parseVideoId(it.metadata?.url ?? it.url ?? '');
+  const id = parseVideoId(it.metadata?.id ?? it.metadata?.url ?? it.url ?? '');
   if (!id) return undefined;
   if (it.error_code || !it.transcript_json) {
     return { id, code: it.error_code ?? 'NO_TRANSCRIPT', message: it.error ?? 'no transcript returned' };
@@ -92,7 +94,7 @@ export class ApifyTranscriptProvider {
     private readonly build?: string,
     private readonly fetchFn: FetchFn = fetch,
     private readonly pollMs = 5_000,
-    // Stop waiting after an hour. The Apify run itself is not aborted; its ID is in the log.
+    // Stop waiting after an hour; Apify aborts the run at the same deadline (timeout query param).
     private readonly timeoutMs = 60 * 60_000,
   ) {}
 
@@ -148,16 +150,22 @@ export class ApifyTranscriptProvider {
       skipAiFallbackIfLongerThan: opts.ai.skipLongerThanMin,
       ...(opts.ai.language ? { forceTranscriptionLanguage: opts.ai.language } : {}),
     };
-    const qs = this.build ? `?build=${encodeURIComponent(this.build)}` : '';
-    const started = await withRetry('apify start run', async () =>
-      readJson<{ data: RunData }>(
-        await this.fetchFn(`${API}/acts/${this.actorPath()}/runs${qs}`, {
-          method: 'POST',
-          headers: this.headers(),
-          body: JSON.stringify(input),
-        }),
-        `Apify start ${this.actorId}`,
-      ),
+    const qs =
+      `?timeout=${Math.ceil(this.timeoutMs / 1000)}` + (this.build ? `&build=${encodeURIComponent(this.build)}` : '');
+    // POST starts a paid run with no idempotency key: retry only 429 (never accepted).
+    const started = await withRetry(
+      'apify start run',
+      async () =>
+        readJson<{ data: RunData }>(
+          await this.fetchFn(`${API}/acts/${this.actorPath()}/runs${qs}`, {
+            method: 'POST',
+            headers: this.headers(),
+            body: JSON.stringify(input),
+          }),
+          `Apify start ${this.actorId}`,
+        ),
+      undefined,
+      isRateLimited,
     );
     let run = started.data;
     log.info('apify run started', { runId: run.id, videos: urls.length });
@@ -182,6 +190,7 @@ export class ApifyTranscriptProvider {
     const transcripts: Transcript[] = [];
     const failures: TranscriptFailure[] = [];
     const limit = 100;
+    let listed = 0;
     for (let offset = 0; ; offset += limit) {
       const items = await withRetry('apify dataset page', async () =>
         readJson<ActorItem[]>(
@@ -189,9 +198,10 @@ export class ApifyTranscriptProvider {
             `${API}/datasets/${run.defaultDatasetId}/items?clean=true&format=json&offset=${offset}&limit=${limit}`,
             { headers: this.headers() },
           ),
-          'Apify dataset',
+          `Apify dataset of run ${run.id}`,
         ),
       );
+      listed += items.length;
       for (const it of items) {
         const m = mapItem(it);
         if (!m) continue;
@@ -206,6 +216,6 @@ export class ApifyTranscriptProvider {
       failures: failures.length,
       usageUsd: run.usageTotalUsd,
     });
-    return { transcripts, failures, runId: run.id, usageUsd: run.usageTotalUsd };
+    return { transcripts, failures, runId: run.id, usageUsd: run.usageTotalUsd, listed };
   }
 }

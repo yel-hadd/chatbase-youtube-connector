@@ -5,9 +5,17 @@ updates:
     schedule: { interval: weekly }
     groups:
       dev-dependencies: { dependency-type: development }
+    ignore:
+      # typescript-eslint's peer range caps TypeScript; drop once it supports the next major.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
+    ignore:
+      # Node base image majors (incl. odd non-LTS) are bumped by hand to the next LTS.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']

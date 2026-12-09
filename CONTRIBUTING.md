@@ -9,7 +9,7 @@ Thanks for helping. Bug reports, fixes and focused features are all welcome.
 
 ## Development
 
-Requires Node.js 22 or newer (`.nvmrc` pins 22).
+Requires Node.js 22.12 or newer (`.nvmrc` pins 22).
 
 ```bash
 npm ci             # installs dependencies and builds dist/ (the `prepare` script runs `npm run build`)

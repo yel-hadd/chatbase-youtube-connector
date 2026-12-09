@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Node.js 22.12 or newer is required (was 22.0), as the updated CLI and test dependencies need it.
+- Commands now reject unexpected extra arguments (`validate extra`) instead of ignoring them.
+
 ## [0.2.0] - 2026-12-09
 
 ### Security

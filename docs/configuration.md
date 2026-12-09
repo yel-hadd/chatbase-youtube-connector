@@ -32,7 +32,7 @@ defaults: # applied to every job; a job can override any of these
 
   # Output
   segmentSeconds: 60 # length of each timestamped section (15–600)
-  sink: rest # rest = Chatbase API (Standard plan+), export = files for manual upload
+  sink: rest # rest = Chatbase API (Basic plan or higher), export = files for manual upload
   exportDir: out # export mode writes to <exportDir>/<job name>/
 
   # Full runs and removal
@@ -48,7 +48,7 @@ defaults: # applied to every job; a job can override any of these
     maxUsdPerRun: 5
     maxNewVideosPerRun: 200
     maxDeletesPerRun: 10
-    # storageLimitMb: 20              # your Chatbase plan's training limit (default: no limit)
+    # storageLimitMb: 40              # your plan's storage per agent (default: no limit)
   pricing:
     transcriptUsd: 0.001
     aiMinuteUsd: 0.012
@@ -131,11 +131,11 @@ A channel's RSS feed carries titles, dates and the Shorts flag, so those rules a
 
 ## Output
 
-| Key              | Default | Effect                                                                                                       |
-| ---------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
-| `segmentSeconds` | `60`    | Target length of each timestamped section, 15–600. Sections end on a sentence                                |
-| `sink`           | `rest`  | `rest` writes to Chatbase through the API (Standard plan or higher). `export` writes files for manual upload |
-| `exportDir`      | `out`   | Where `sink: export` writes, one folder per job (`out/<job name>/`)                                          |
+| Key              | Default | Effect                                                                                                    |
+| ---------------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `segmentSeconds` | `60`    | Target length of each timestamped section, 15–600. Sections end on a sentence                             |
+| `sink`           | `rest`  | `rest` writes to Chatbase through the API (Basic plan or higher). `export` writes files for manual upload |
+| `exportDir`      | `out`   | Where `sink: export` writes, one folder per job (`out/<job name>/`)                                       |
 
 Changing `segmentSeconds` changes every formatted transcript, so the next `sync --full` run updates every source once.
 

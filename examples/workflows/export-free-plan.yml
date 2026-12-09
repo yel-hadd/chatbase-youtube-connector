@@ -1,6 +1,6 @@
 # For Chatbase Free/Hobby (no API access): build upload-ready transcript files
 # weekly and commit them to this repo. Then upload the files listed in
-# out/<job>/CHANGES.txt via Sources -> Files in the Chatbase dashboard.
+# out/<job>/CHANGES.txt under Build -> Data Sources -> Add files in the Chatbase dashboard.
 # CHANGES.txt only covers the latest run; each commit message repeats it, so the
 # repository's Commits page keeps the list for every run.
 # Committing (rather than caching) keeps the state (out/<job>/manifest.json and

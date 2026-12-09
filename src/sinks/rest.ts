@@ -82,7 +82,7 @@ export class ChatbaseRestSink implements Sink {
     if (!(e instanceof HttpError)) return e;
     if (e.code === 'SUBSCRIPTION_API_RESTRICTED_PLAN') {
       return new UserError(
-        'Chatbase API v2 needs the Standard plan or higher. Use `sink: export` on Free/Hobby, or upgrade.',
+        'Chatbase API v2 needs a plan with API access (Basic or higher). Use `sink: export` on Free/Hobby, or upgrade.',
         ExitCode.AuthOrPlan,
       );
     }

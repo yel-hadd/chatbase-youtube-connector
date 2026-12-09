@@ -20,7 +20,7 @@ defaults:
     maxUsdPerRun: 5 # abort before spending if the worst case is higher
     maxNewVideosPerRun: 200
     maxDeletesPerRun: 10
-    # storageLimitMb: 20     # your Chatbase plan's training limit (Standard = 20)
+    # storageLimitMb: 40     # your plan's storage per agent (Free 1, paid plans 40)
   prune: false # true: remove videos deleted from YouTube (full runs) or excluded in config
 
 jobs:

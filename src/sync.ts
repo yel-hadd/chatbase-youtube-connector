@@ -138,7 +138,7 @@ export async function syncJob(job: Job, deps: SyncDeps, opts: SyncOptions): Prom
       if (opts.dryRun) {
         for (const v of batch)
           record(report, { videoId: v.id, title: v.title, action: 'planned', detail: 'would transcribe and create' });
-        return done(report, ExitCode.Ok);
+        return done(report, report.errors.length ? ExitCode.PartialFailure : ExitCode.Ok);
       }
       if (batch.length) {
         const res = await deps.provider.transcribe(

@@ -12,7 +12,7 @@ ARG SUPERCRONIC_VERSION=v0.2.33
 # SHA1 sums published in the supercronic release notes for this version.
 ARG SUPERCRONIC_SHA1_AMD64=71b0d58cc53f6bd72cf2f293e09e294b79c666d8
 ARG SUPERCRONIC_SHA1_ARM64=e0f0c06ebc5627e43b25475711e694450489ab00
-RUN apk add --no-cache tini curl \
+RUN apk add --no-cache tini tzdata curl \
  && case "$(uname -m)" in \
       x86_64) arch=amd64; sum="$SUPERCRONIC_SHA1_AMD64" ;; \
       aarch64) arch=arm64; sum="$SUPERCRONIC_SHA1_ARM64" ;; \

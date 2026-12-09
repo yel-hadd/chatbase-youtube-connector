@@ -453,6 +453,14 @@ jobs:
     expect(out.report.counts.created).toBe(1);
     expect(out.report.errors).toHaveLength(1);
     expect(out.exitCode).toBe(ExitCode.PartialFailure);
+
+    // A plan-only run with a failed source is not a success either.
+    const plan = await syncJob(
+      job!,
+      { provider, sink: new ExportSink(await mkdtemp(join(tmpdir(), 'cbyt-'))), fetchFn: notFound },
+      { ...run, full: false, dryRun: true },
+    );
+    expect(plan.exitCode).toBe(ExitCode.PartialFailure);
   });
 
   it('redoes a multi-part video on the next incremental run when its write was interrupted', async () => {

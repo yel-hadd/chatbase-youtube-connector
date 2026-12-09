@@ -30,14 +30,18 @@ run_sync() {
 }
 
 if [ "${1:-}" = "--once" ]; then shift; run_sync "$@"; exit $?; fi
-# Internal: what the crontab below calls. It exits 0 even when the sync failed, since the
-# outcome has already gone to the logs, HEALTHCHECK_URL and REPORT_WEBHOOK_URL.
+# Internal: what the crontab below calls. Exits with the sync's code (set -e), so supercronic
+# logs a failed run as level=error; HEALTHCHECK_URL and REPORT_WEBHOOK_URL have been told already.
 if [ "${1:-}" = "--run-sync" ]; then shift; run_sync "$@"; exit 0; fi
 if [ $# -gt 0 ]; then exec $CLI "$@"; fi
+
+# Fail at startup, not at the first scheduled run hours later.
+$CLI validate >/dev/null || { echo "chatbase-youtube-sync: the config check failed (see above). Fix it, then: docker compose up -d" >&2; exit 2; }
 
 cat > /tmp/crontab <<EOF
 ${SCHEDULE:-17 6 * * *} /usr/local/bin/entrypoint.sh --run-sync
 ${FULL_SCHEDULE:-43 4 * * 0} /usr/local/bin/entrypoint.sh --run-sync --full
 EOF
 echo "chatbase-youtube-sync: schedule '${SCHEDULE:-17 6 * * *}', full re-check '${FULL_SCHEDULE:-43 4 * * 0}'"
-exec supercronic -passthrough-logs /tmp/crontab
+# -no-reap: tini (pid 1) already reaps child processes.
+exec supercronic -no-reap -passthrough-logs /tmp/crontab

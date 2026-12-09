@@ -47,7 +47,8 @@ runs:
         INPUT_JOB: ${{ inputs.job }}
         INPUT_MASS_DELETE: ${{ inputs.allow-mass-delete }}
       run: |
-        args=(-c "$INPUT_CONFIG" sync --report report.json)
+        # --pretty: readable log lines (the Actions log is not a terminal, so JSON lines would be the default).
+        args=(--pretty -c "$INPUT_CONFIG" sync --report report.json)
         [ "$INPUT_FULL" = "true" ] && args+=(--full)
         [ "$INPUT_DRY_RUN" = "true" ] && args+=(--dry-run)
         [ "$INPUT_MASS_DELETE" = "true" ] && args+=(--allow-mass-delete)

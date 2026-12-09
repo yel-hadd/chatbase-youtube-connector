@@ -54,10 +54,10 @@ defaults: # applied to every job; a job can override any of these
     aiMinuteUsd: 0.012
 
 jobs: # one job = one Chatbase agent (or one export folder)
-  - name: academy # required: lowercase letters, digits and dashes, unique
+  - name: support # required: lowercase letters, digits and dashes, unique
     agentId: ${CHATBASE_AGENT_ID} # required when sink is rest
     sources: # required, at least one
-      - channel: '@AcmeAcademy'
+      - channel: '@chatbase_'
 ```
 
 ## How the file is read
@@ -83,9 +83,9 @@ jobs: # one job = one Chatbase agent (or one export folder)
 
 ```yaml
 sources:
-  - channel: '@AcmeAcademy' # every video on the channel (handle, channel URL or UC… ID)
-  - playlist: 'PLxxxxxxxxxxxxxxxx' # only this playlist (URL or ID)
-  - video: 'https://youtu.be/xxxxxxxxxxx' # one video (URL or ID)
+  - channel: '@chatbase_' # every video on the channel (handle, channel URL or UC… ID)
+  - playlist: 'https://www.youtube.com/playlist?list=PLos3GBCBcmJVmiJzQrSixdxQ6pqZe9ExX' # only this playlist (URL or ID)
+  - video: 'https://youtu.be/tM3wpoieYTc' # one video (URL or ID)
 ```
 
 To sync only a few videos, list them as `video:` entries and leave out the channel. To sync only a few playlists, list those playlists.
@@ -94,8 +94,8 @@ To sync only a few videos, list them as `video:` entries and leave out the chann
 
 ```yaml
 exclude:
-  - 'https://www.youtube.com/watch?v=xxxxxxxxxxx' # one video
-  - 'PLyyyyyyyyyyyyyyyy' # every video in this playlist
+  - 'https://youtu.be/A-5U72lw7Hk' # one video (URL or ID)
+  - 'PLos3GBCBcmJUl2GEtn3jjIQx5YLwPnoik' # every video in this playlist (URL or ID)
 ```
 
 - An excluded video is never transcribed, so it costs nothing.

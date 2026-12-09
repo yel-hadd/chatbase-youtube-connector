@@ -1,12 +1,14 @@
 # For Chatbase Free/Hobby (no API access): build upload-ready transcript files
 # weekly and commit them to this repo. Then upload the files listed in
 # out/<job>/CHANGES.txt via Sources -> Files in the Chatbase dashboard.
-# CHANGES.txt only covers the latest run; its git history keeps the older ones.
+# CHANGES.txt only covers the latest run; each commit message repeats it, so the
+# repository's Commits page keeps the list for every run.
 # Committing (rather than caching) keeps the state (out/<job>/manifest.json and
 # the skip cache) safe between weekly runs.
 # Copy to .github/workflows/ next to chatbase-youtube.yaml. Needs: secret APIFY_TOKEN.
-# The config's jobs need `sink: export` and no agentId line. Run it once with Full re-check
-# ticked to export every existing video; later runs add new ones. If the config changes
+# The config's jobs need `sink: export` and no agentId line. Run it first with Plan only
+# ticked, then once with Full re-check ticked to export every existing video; later runs
+# add new ones. If the config changes
 # exportDir or stateDir, change `out` / `.chatbase-youtube` in the commit step to match.
 name: Export YouTube transcripts for Chatbase
 on:
@@ -15,6 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       full: { type: boolean, default: false, description: Full re-check }
+      dry-run: { type: boolean, default: false, description: Plan only }
 
 permissions:
   contents: write
@@ -33,6 +36,7 @@ jobs:
         with:
           config: chatbase-youtube.yaml # with `sink: export`
           full: ${{ inputs.full == true }}
+          dry-run: ${{ inputs.dry-run == true }}
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
       - name: Commit new and changed transcripts
@@ -41,7 +45,9 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add out
-          if [ -d .chatbase-youtube ]; then git add .chatbase-youtube; fi
-          git diff --cached --quiet || git commit -m 'chore: update YouTube transcripts for Chatbase'
+          # -f: commit them even if a .gitignore lists these folders.
+          if [ -d out ]; then git add -f out; fi
+          if [ -d .chatbase-youtube ]; then git add -f .chatbase-youtube; fi
+          git diff --cached --quiet && exit 0
+          git commit -m 'chore: update YouTube transcripts for Chatbase' -m "$(cat out/*/CHANGES.txt 2>/dev/null)"
           git push

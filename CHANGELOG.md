@@ -9,6 +9,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - Config errors use zod 4's wording, and a source with a wrong or extra key now says it needs exactly one of `channel`, `playlist` or `video`.
 - Node.js 22.12 or newer is required (was 22.0), as the updated CLI and test dependencies need it.
 - Commands now reject unexpected extra arguments (`validate extra`) instead of ignoring them.
+- A channel handle that does not exist is a config error (exit 2) that says what to check, instead of a raw `HTTP 404`. A playlist source must be a playlist URL or ID; a video URL is rejected by `validate`.
+- `sync --dry-run` exits 4 when a source could not be listed (it exited 0), checks the Apify token when `APIFY_TOKEN` is set, says in the summary that nothing was spent, and no longer creates the export folder.
+- `CHANGES.txt` (export mode) lists each video's title, puts deletions first (including the old copy of a changed video) and says when there is nothing to do.
+- Export mode stops (exit 2) when `manifest.json` is missing but the folder already holds exported files, instead of paying again and listing them all as new.
+- The Docker container checks the config at startup and stops with the error, instead of failing at the first scheduled run. `TZ` sets the schedules' time zone.
+- Error messages say what to do next: every unset environment variable at once, the job names for a wrong `--job`, the reason a config file cannot be read, and `sink: export` when `CHATBASE_API_KEY` is missing. `init` prints the next steps and `--help` lists the environment variables and exit codes.
+- The GitHub Action logs readable lines instead of JSON. The example workflows accept `CHATBASE_AGENT_ID` as a secret too, and the export workflow has a **Plan only** option and puts `CHANGES.txt` in its commit message.
 
 ## [0.2.0] - 2026-12-09
 

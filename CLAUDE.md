@@ -39,7 +39,7 @@ Tests never hit real APIs. Inject a fake `fetchFn` (see `fakeFetch` in `test/res
 ## Conventions
 
 - Work on a branch and open a PR against `main`; `main` changes only through merged PRs. PR titles and commits use Conventional Commits (`fix:`, `feat:`, `docs:`, `chore:`, `test:`; `!` for breaking), because the PR title becomes the squash-merge commit. Never merge PRs or push tags without the user's go-ahead.
-- Every user-facing behaviour change updates `README.md` / `docs/configuration.md` in the same PR and adds a line under **Unreleased** in `CHANGELOG.md` (Keep a Changelog sections: Security, Fixed, Changed, Added).
+- Every user-facing behaviour change updates `README.md` / `docs/configuration.md` in the same PR and adds a line under **Unreleased** in `CHANGELOG.md` (Keep a Changelog sections: Security, Fixed, Changed, Added, Removed). What counts as breaking is defined in `CONTRIBUTING.md` → "Releases".
 - Non-idempotent POSTs (starting a paid Apify run, creating a Chatbase source) are retried only on 429 (`isRateLimited`), never on 5xx or network errors: the first request may have succeeded.
 - Anything written to `report.json`, the step summary or stdout goes through `redact()` (`src/util/log.ts`), like the logs.
 - Third-party actions in `release.yml` and `action.yml` are pinned to commit SHAs with a `# vX.Y.Z` comment; resolve SHAs with `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`. Dependabot does not scan `examples/workflows`.

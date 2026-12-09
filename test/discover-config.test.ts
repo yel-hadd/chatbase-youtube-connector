@@ -31,6 +31,13 @@ describe('youtube helpers', () => {
       )) as typeof fetch;
     expect(await resolveChannelId('@chatbase_', fakeFetch)).toBe('UCpVc2Oc61kcUfBuz9lzP4MA');
   });
+  it('reports an unknown handle as a config error (exit 2) that says what to fix', async () => {
+    const notFound = (async () => new Response('', { status: 404 })) as typeof fetch;
+    await expect(resolveChannelId('@YourChannel', notFound)).rejects.toMatchObject({
+      exitCode: ExitCode.ConfigInvalid,
+      message: expect.stringMatching(/could not resolve YouTube channel "@YourChannel".*Check the handle/),
+    });
+  });
 });
 
 const base = `version: 1
@@ -59,6 +66,7 @@ describe('config', () => {
         expect.objectContaining({ exitCode: ExitCode.ConfigInvalid }),
       );
     }
+    expect(() => interpolateEnv('${A} ${B} ${A}', {})).toThrow(/variable A, B are referenced/);
   });
   it('rejects a malformed video source', () => {
     expect(() =>
@@ -66,6 +74,17 @@ describe('config', () => {
         AGENT: 'a',
       }),
     ).toThrow(/not a YouTube video/);
+  });
+  it('rejects a video URL given as a playlist', () => {
+    expect(() =>
+      parseConfig(
+        base.replace(
+          '      - channel: "@chatbase_"',
+          '      - playlist: "https://www.youtube.com/watch?v=tM3wpoieYTc"',
+        ),
+        { AGENT: 'a' },
+      ),
+    ).toThrow(/not a YouTube playlist/);
   });
   it('requires agentId for the rest sink', () => {
     expect(() => parseConfig(base.replace('    agentId: ${AGENT}\n', ''), {})).toThrow(/agentId is required/);

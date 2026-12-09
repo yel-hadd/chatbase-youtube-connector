@@ -3,7 +3,7 @@
 Description=Daily Chatbase YouTube sync
 
 [Timer]
-OnCalendar=*-*-* 06:17:00
+OnCalendar=*-*-* 06:17:00 UTC
 RandomizedDelaySec=10m
 Persistent=true
 

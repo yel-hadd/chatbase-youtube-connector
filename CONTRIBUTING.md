@@ -12,18 +12,22 @@ Thanks for helping. Bug reports, fixes and focused features are all welcome.
 Requires Node.js 22.12 or newer (`.nvmrc` pins 22).
 
 ```bash
-npm ci             # installs dependencies and builds dist/ (the `prepare` script runs `npm run build`)
-npm run check      # typecheck, eslint, prettier check, tests with coverage thresholds
-npm run build      # rebuild dist/ after a change
-npm run dev -- --help   # run the CLI from source with tsx, no build needed
-npm run format     # fix formatting
+npm ci                               # installs dependencies and builds dist/ (`prepare` runs `npm run build`)
+npm run dev -- --help                # run the CLI from source with tsx, no build needed
+npx vitest                           # tests in watch mode while you work
+npx vitest run test/plan.test.ts     # one test file
+npx vitest run -t "dry run"          # tests whose name matches
+npm run format                       # fix formatting (run it before check)
+npm run check                        # typecheck, eslint, prettier check, tests with coverage thresholds
 ```
+
+`npm run check` stops at the first failing step, so run `npm run format` first. `dist/` is only rebuilt by `npm run build`; `npm run dev` always runs your current source.
 
 Try a change end to end without spending anything or needing a Chatbase account. This reads the Chatbase YouTube channel's RSS feed and prints the plan:
 
 ```bash
-node dist/cli.js -c examples/e2e-export.yaml sync --dry-run --pretty
-CHATBASE_AGENT_ID=x node dist/cli.js -c examples/chatbase-youtube.yaml validate
+npm run dev -- -c examples/e2e-export.yaml sync --dry-run --pretty
+CHATBASE_AGENT_ID=x npm run dev -- -c examples/chatbase-youtube.yaml validate
 ```
 
 Never run a sync without `--dry-run` unless you mean to spend Apify credit and write to an agent.
@@ -78,7 +82,9 @@ If you change how an API is called, add or update a fixture-backed test. Coverag
 
 1. Implement `TranscriptProvider` (`transcribe(urls, opts)`, declared in `src/sync.ts`) and return `TranscribeResult` from `src/providers/apify.ts`: transcripts plus failures with a code. Use `NO_CAPTIONS_AVAILABLE` for videos without captions, so they go to the skip cache and AI fallback.
 2. `transcribe` must also accept a channel's uploads playlist or a playlist URL with `opts.maxResults`, because `--full` lists videos through the provider.
-3. Wire it in `makeProvider` in `src/cli.ts` (widen its return type), give it a `check()` that spends nothing for `doctor`, and keep `budget.ts` estimates honest for its pricing.
+3. Give it a `check()` that spends nothing and proves the credentials: `doctor` and every `sync --dry-run` call it.
+4. Add a `provider` setting to `src/config/schema.ts` (today only Apify's `actorId` / `actorBuild` exist), choose the provider from it in `makeProvider` in `src/cli.ts` (typed as `TranscriptProvider & { check(): Promise<{ user: string; actor: string }> }`), and make the `doctor` label there provider-neutral.
+5. Keep `budget.ts` estimates honest for its pricing, and add fake-`fetchFn` tests as for a sink.
 
 ## Pull requests
 
@@ -86,12 +92,12 @@ If you change how an API is called, add or update a fixture-backed test. Coverag
 - Title the PR (it becomes the squash-merge commit) in [Conventional Commits](https://www.conventionalcommits.org/) form: `fix: …`, `feat: …`, `docs: …`, `chore: …`, `test: …`. Add `!` for a breaking change (`feat!: …`).
 - Add or update tests for behaviour changes.
 - Update `README.md` / `docs/configuration.md` when you change user-facing behaviour.
-- Add a line under **Unreleased** in `CHANGELOG.md`.
+- For user-facing changes, add a line under **Unreleased** in `CHANGELOG.md`, in the matching section: Security, Fixed, Changed, Added or Removed. Tests, CI and refactors need none.
 - CI must be green: on Node 22 and 24 it runs `npm run check`, `npm run build` and the `validate` command above, and it also builds the Docker image.
 
 ## Releases
 
-Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a breaking change (a removed option, a new exit code meaning, a dropped Node version) bumps the minor version; anything else bumps the patch.
+Versions follow [Semantic Versioning](https://semver.org/). While the version is 0.x, a breaking change bumps the minor version; anything else bumps the patch. Breaking means: a removed or renamed config option or Action input, a changed exit-code meaning, a raised minimum Node version, a changed `report.json` schema, or a command that now rejects input it used to accept.
 
 1. On a branch, move the **Unreleased** entries in `CHANGELOG.md` under a new `## [X.Y.Z] - YYYY-MM-DD` heading, and leave **Unreleased** empty.
 2. `npm version X.Y.Z --no-git-tag-version` (updates `package.json` and `package-lock.json`; the CLI reads its version from there).

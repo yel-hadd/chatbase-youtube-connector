@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-09
+
 ### Fixed
 
 - Docs and messages use Chatbase's current plans and menus: the API needs the Basic plan or higher (Standard no longer exists), paid plans hold 40 MB per agent, and files go under **Build → Data Sources → Add files**.
@@ -92,7 +94,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Safety: worst-case spend estimate before any Apify run, a storage limit, a delete cap, a skip cache for unusable videos, `--dry-run` and `doctor`.
 - GitHub Action, Docker image (scheduled or `--once`), systemd units, JSON run report and GitHub step summary.
 
-[Unreleased]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/yel-hadd/chatbase-youtube-connector/compare/v0.1.0...v0.1.1

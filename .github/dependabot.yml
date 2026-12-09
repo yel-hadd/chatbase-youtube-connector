@@ -9,6 +9,9 @@ updates:
       # typescript-eslint's peer range caps TypeScript; drop once it supports the next major.
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
+      # Types must match the minimum supported Node (engines), or code could use newer APIs.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

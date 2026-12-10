@@ -115,7 +115,7 @@ Without API access, the connector writes one text file per video, and you upload
    Keep `storageLimitMb`: a big channel can hold more text than your plan allows (the agent's **Data Sources** page shows it, as in `14 KB / 1 MB`), and the run stops before it exports (and pays for) more than fits.
 
 2. Run it with only `APIFY_TOKEN` set: first with `sync --dry-run` to see the plan, then once with `sync --full` to export every existing video; later runs add new ones. On GitHub Actions, copy [`examples/workflows/export-free-plan.yml`](examples/workflows/export-free-plan.yml) to `.github/workflows/` (as in the [GitHub Actions quick start](#quick-start-github-actions)) and add `APIFY_TOKEN` under **Settings → Secrets and variables → Actions → Secrets**. It runs weekly and commits the files to your repository: run it first with **Plan only** ticked, then once with **Full re-check** ticked.
-3. Open `out/<job name>/CHANGES.txt` and do what it says on your agent's **Build → Data Sources** page in Chatbase: first delete the files it lists, then upload the new ones with **Add files** (`.txt`, up to 20 MB each). On GitHub, get the files with **Code → Download ZIP** on your repository's page.
+3. Open `out/<job name>/CHANGES.txt` and do what it says on your agent's **Build → Data Sources** page in Chatbase: first delete the files it lists, then upload the new ones with **Add files** (`.txt`, up to 20 MB each). Delete first: Chatbase does not replace a file with the same name but adds a second copy, so skipping it leaves the outdated transcript in the agent. On GitHub, get the files with **Code → Download ZIP** on your repository's page.
 
 What is in `out/<job name>/`:
 

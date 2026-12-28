@@ -38,7 +38,7 @@
   "license": "MIT",
   "dependencies": {
     "commander": "^15.1.0",
-    "fast-xml-parser": "^5.12.1",
+    "fast-xml-parser": "^5.12.2",
     "yaml": "^2.6.0",
     "zod": "^4.6.7"
   },
